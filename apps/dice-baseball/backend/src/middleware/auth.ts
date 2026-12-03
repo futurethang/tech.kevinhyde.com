@@ -1,8 +1,7 @@
 import type { Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import type { AuthenticatedRequest, JWTPayload, ApiError } from '../types/index.js';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'test-secret-key-for-testing-only';
+import { getJwtSecret } from '../config.js';
 
 export function authMiddleware(
   req: AuthenticatedRequest,
@@ -31,7 +30,7 @@ export function authMiddleware(
   const token = parts[1];
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as JWTPayload;
+    const decoded = jwt.verify(token, getJwtSecret()) as JWTPayload;
 
     req.user = {
       id: decoded.sub,

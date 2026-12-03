@@ -1,22 +1,10 @@
 // @ts-nocheck
 /**
- * Supabase Service Layer
- * 
- * Provides database access and authentication integration
+ * Supabase Service Layer - MLB player data access
  */
 
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import dotenv from 'dotenv';
-import type { 
-  User,
-  Team, 
-  GameSession,
-  MLBPlayer,
-  RosterSlot,
-  GameMove
-} from '../types/contracts/index';
-
-dotenv.config();
+import { getSupabase } from './db.js';
+import type { MLBPlayer } from '../types/contracts/index';
 
 // Database types
 interface Database {
@@ -185,94 +173,14 @@ function getTeamNamesForLeague(league: string): string[] {
   return abbrevs.map(a => TEAM_ABBREV_TO_NAME[a]).filter(Boolean);
 }
 
+/**
+ * MLB player reads/writes. User, team and game persistence live in repositories/.
+ */
 class SupabaseService {
-  private client: SupabaseClient<Database>;
-
-  constructor() {
-    const supabaseUrl = process.env.SUPABASE_URL;
-    const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
-    
-    if (!supabaseUrl || !supabaseKey) {
-      throw new Error('Missing Supabase configuration');
-    }
-    
-    this.client = createClient<Database>(supabaseUrl, supabaseKey, {
-      auth: {
-        persistSession: false
-      }
-    });
+  private get client() {
+    return getSupabase();
   }
 
-  // =========================================
-  // User Management
-  // =========================================
-  
-  async createUser(email: string, username: string, password: string): Promise<User> {
-    // Create auth user
-    const { data: authData, error: authError } = await this.client.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true
-    });
-    
-    if (authError) throw authError;
-    
-    // Create profile
-    const { data, error } = await this.client
-      .from('users')
-      .insert({
-        id: authData.user.id,
-        email,
-        username,
-        games_played: 0,
-        wins: 0,
-        losses: 0
-      })
-      .select()
-      .single();
-    
-    if (error) {
-      // Rollback auth user if profile creation fails
-      await this.client.auth.admin.deleteUser(authData.user.id);
-      throw error;
-    }
-    
-    return this.mapToUser(data);
-  }
-  
-  async getUserByEmail(email: string): Promise<User | null> {
-    const { data, error } = await this.client
-      .from('users')
-      .select('*')
-      .eq('email', email)
-      .single();
-    
-    if (error || !data) return null;
-    return this.mapToUser(data);
-  }
-  
-  async getUserById(id: string): Promise<User | null> {
-    const { data, error } = await this.client
-      .from('users')
-      .select('*')
-      .eq('id', id)
-      .single();
-    
-    if (error || !data) return null;
-    return this.mapToUser(data);
-  }
-  
-  async validatePassword(email: string, password: string): Promise<User | null> {
-    const { data, error } = await this.client.auth.signInWithPassword({
-      email,
-      password
-    });
-    
-    if (error || !data.user) return null;
-    
-    return this.getUserById(data.user.id);
-  }
-  
   // =========================================
   // MLB Player Management
   // =========================================
@@ -423,214 +331,6 @@ class SupabaseService {
     return this.mapToMLBPlayer(data);
   }
   
-  // =========================================
-  // Team Management
-  // =========================================
-  
-  async createTeam(userId: string, name: string): Promise<Team> {
-    const { data, error } = await this.client
-      .from('teams')
-      .insert({
-        user_id: userId,
-        name,
-        primary_color: '#FF0000',
-        secondary_color: '#FFFFFF',
-        is_active: true,
-        games_played: 0,
-        wins: 0,
-        losses: 0
-      })
-      .select()
-      .single();
-    
-    if (error) throw error;
-    return this.mapToTeam(data);
-  }
-  
-  async getTeamsByUserId(userId: string): Promise<Team[]> {
-    const { data, error } = await this.client
-      .from('teams')
-      .select('*')
-      .eq('user_id', userId)
-      .eq('is_active', true);
-    
-    if (error) throw error;
-    return (data || []).map(this.mapToTeam);
-  }
-  
-  async getTeamById(teamId: string): Promise<Team | null> {
-    const { data, error } = await this.client
-      .from('teams')
-      .select('*')
-      .eq('id', teamId)
-      .single();
-    
-    if (error || !data) return null;
-    return this.mapToTeam(data);
-  }
-  
-  async updateTeamRoster(teamId: string, roster: RosterSlot[]): Promise<void> {
-    // Delete existing roster
-    await this.client
-      .from('roster_slots')
-      .delete()
-      .eq('team_id', teamId);
-    
-    // Insert new roster
-    const rosterData = roster.map(slot => ({
-      team_id: teamId,
-      mlb_player_id: slot.playerId,
-      position: slot.position,
-      batting_order: slot.battingOrder,
-      is_starting_pitcher: slot.position === 'P'
-    }));
-    
-    const { error } = await this.client
-      .from('roster_slots')
-      .insert(rosterData);
-    
-    if (error) throw error;
-  }
-  
-  async getTeamRoster(teamId: string): Promise<RosterSlot[]> {
-    const { data, error } = await this.client
-      .from('roster_slots')
-      .select(`
-        *,
-        player:mlb_players(*)
-      `)
-      .eq('team_id', teamId);
-    
-    if (error) throw error;
-    
-    return (data || []).map(slot => ({
-      position: slot.position,
-      playerId: slot.mlb_player_id,
-      battingOrder: slot.batting_order,
-      player: slot.player ? this.mapToMLBPlayer(slot.player) : undefined
-    }));
-  }
-  
-  // =========================================
-  // Game Management
-  // =========================================
-  
-  async createGameSession(userId: string, teamId: string): Promise<GameSession> {
-    const { data, error } = await this.client
-      .rpc('create_game_session', {
-        p_user_id: userId,
-        p_team_id: teamId
-      });
-    
-    if (error) throw error;
-    
-    return this.getGameSessionById(data);
-  }
-  
-  async joinGameSession(joinCode: string, userId: string, teamId: string): Promise<GameSession> {
-    const { data, error } = await this.client
-      .rpc('join_game_session', {
-        p_join_code: joinCode,
-        p_user_id: userId,
-        p_team_id: teamId
-      });
-    
-    if (error) throw error;
-    
-    return this.getGameSessionById(data);
-  }
-  
-  async getGameSessionById(gameId: string): Promise<GameSession> {
-    const { data, error } = await this.client
-      .from('game_sessions')
-      .select(`
-        *,
-        home_user:users!game_sessions_home_user_id_fkey(*),
-        visitor_user:users!game_sessions_visitor_user_id_fkey(*),
-        home_team:teams!game_sessions_home_team_id_fkey(*),
-        visitor_team:teams!game_sessions_visitor_team_id_fkey(*)
-      `)
-      .eq('id', gameId)
-      .single();
-    
-    if (error) throw error;
-    return this.mapToGameSession(data);
-  }
-  
-  async updateGameState(gameId: string, gameState: any): Promise<void> {
-    const { error } = await this.client
-      .from('game_sessions')
-      .update({
-        game_state: gameState,
-        last_activity: new Date().toISOString()
-      })
-      .eq('id', gameId);
-    
-    if (error) throw error;
-  }
-  
-  async saveGameMove(move: Omit<GameMove, 'id' | 'createdAt'>): Promise<void> {
-    const { error } = await this.client
-      .from('game_moves')
-      .insert({
-        game_id: move.gameId,
-        move_number: move.moveNumber,
-        inning: move.inning,
-        is_top_of_inning: move.isTopOfInning,
-        player_id: move.playerId,
-        batter_mlb_id: move.batterMlbId,
-        pitcher_mlb_id: move.pitcherMlbId,
-        dice_roll: move.diceRoll,
-        outcome: move.outcome,
-        description: move.description,
-        state_after: move.stateAfter,
-        runs_scored: move.runsScored
-      });
-    
-    if (error) throw error;
-  }
-  
-  async completeGame(gameId: string, winnerId: string, homeScore: number, visitorScore: number): Promise<void> {
-    const { error } = await this.client
-      .from('game_sessions')
-      .update({
-        status: 'completed',
-        winner_id: winnerId,
-        final_score_home: homeScore,
-        final_score_visitor: visitorScore,
-        completed_at: new Date().toISOString()
-      })
-      .eq('id', gameId);
-    
-    if (error) throw error;
-    
-    // Update user and team stats
-    await this.client.rpc('update_user_stats_after_game', {
-      p_game_id: gameId
-    });
-  }
-  
-  // =========================================
-  // Utility Mappers
-  // =========================================
-  
-  private mapToUser(data: Database['public']['Tables']['users']['Row']): User {
-    return {
-      id: data.id,
-      email: data.email,
-      username: data.username,
-      avatarUrl: data.avatar_url,
-      createdAt: data.created_at,
-      updatedAt: data.updated_at,
-      stats: {
-        gamesPlayed: data.games_played,
-        wins: data.wins,
-        losses: data.losses,
-        winRate: data.games_played > 0 ? data.wins / data.games_played : 0
-      }
-    };
-  }
-  
   private mapToMLBPlayer(data: any): MLBPlayer {
     return {
       mlbId: data.mlb_id,
@@ -651,56 +351,8 @@ class SupabaseService {
     };
   }
   
-  private mapToTeam(data: Database['public']['Tables']['teams']['Row']): Team {
-    return {
-      id: data.id,
-      userId: data.user_id,
-      name: data.name,
-      abbreviation: data.abbreviation,
-      logoUrl: data.logo_url,
-      primaryColor: data.primary_color,
-      secondaryColor: data.secondary_color,
-      isActive: data.is_active,
-      createdAt: data.created_at,
-      updatedAt: data.updated_at,
-      stats: {
-        gamesPlayed: data.games_played,
-        wins: data.wins,
-        losses: data.losses,
-        winRate: data.games_played > 0 ? data.wins / data.games_played : 0
-      }
-    };
-  }
-  
-  private mapToGameSession(data: any): GameSession {
-    return {
-      id: data.id,
-      joinCode: data.join_code,
-      status: data.status as any,
-      homeUserId: data.home_user_id,
-      homeTeamId: data.home_team_id,
-      homeReady: data.home_ready,
-      visitorUserId: data.visitor_user_id,
-      visitorTeamId: data.visitor_team_id,
-      visitorReady: data.visitor_ready,
-      gameState: data.game_state,
-      winnerId: data.winner_id,
-      finalScoreHome: data.final_score_home,
-      finalScoreVisitor: data.final_score_visitor,
-      createdAt: data.created_at,
-      startedAt: data.started_at,
-      completedAt: data.completed_at,
-      lastActivity: data.last_activity,
-      homeUser: data.home_user ? this.mapToUser(data.home_user) : undefined,
-      visitorUser: data.visitor_user ? this.mapToUser(data.visitor_user) : undefined,
-      homeTeam: data.home_team ? this.mapToTeam(data.home_team) : undefined,
-      visitorTeam: data.visitor_team ? this.mapToTeam(data.visitor_team) : undefined
-    };
-  }
 }
 
-// Export singleton instance
 export const supabase = new SupabaseService();
 
-// Export types
 export type { Database };

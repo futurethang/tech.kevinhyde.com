@@ -6,7 +6,7 @@
  * adding a single entry to the OUTCOMES object below.
  */
 
-import type { TierProfile } from '../../contracts/tier.js';
+import type { TierProfile } from '../../../contracts/tier.js';
 
 // ============================================
 // TYPES

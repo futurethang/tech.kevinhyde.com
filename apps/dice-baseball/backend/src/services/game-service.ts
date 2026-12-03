@@ -9,9 +9,26 @@ import { resolveAtBat, advanceRunners, handleInningLogic, generateDescription } 
 import type { GameState, BatterStats, PitcherStats, OutcomeType, TeamStats, GameContext } from './game-engine.js';
 import * as teamService from './team-service.js';
 import { getPlayerById } from './mlb-sync.js';
-import { gameRepository } from '../repositories/game-repository.js';
+import { randomUUID } from 'crypto';
+import { gameRepository, GameConflictError } from '../repositories/game-repository.js';
 import { createSeededRng, normalizeSeed } from './simulation-rng.js';
-import { type GameTier, type TierProfile, TIER_PROFILES } from '../../contracts/tier.js';
+import { notifyGameUpdated } from './realtime.js';
+import { type GameTier, type TierProfile, TIER_PROFILES } from '../../../contracts/tier.js';
+
+/** A player who stops sending heartbeats for this long forfeits. */
+export const DISCONNECT_TIMEOUT_MS = 60_000;
+/** Plays kept on the game so a refetching client can replay what it missed. */
+const RECENT_PLAYS_LIMIT = 20;
+
+export class GameError extends Error {
+  constructor(
+    public readonly code: 'not_found' | 'forbidden' | 'not_your_turn' | 'game_not_active' | 'conflict',
+    message: string,
+    public readonly status: number
+  ) {
+    super(message);
+  }
+}
 
 // ============================================
 // TYPES
@@ -34,8 +51,17 @@ export interface Game {
   completedAt?: string;
   winnerId?: string;
   loserId?: string;
+  endReason?: GameEndReason;
+  startedAt?: string;
   simulation?: GameSimulation;
+  recentPlays?: PlayRecord[];
+  /** Optimistic-concurrency version, managed by the repository. */
+  version?: number;
+  homeLastSeenAt?: string;
+  visitorLastSeenAt?: string;
 }
+
+export type GameEndReason = 'completed' | 'forfeit' | 'disconnect_timeout';
 
 export interface TeamWithRoster {
   id: string;
@@ -100,11 +126,27 @@ export interface MoveResult {
   sim: SimulationSnapshot;
 }
 
+export interface PlayRecord extends MoveResult {
+  moveNumber: number;
+}
+
 export interface GameEndResult {
   winnerId: string;
   loserId: string;
   finalScore?: [number, number];
-  reason?: string;
+  reason?: GameEndReason;
+}
+
+export interface TurnResult {
+  play: PlayRecord;
+  game: Game;
+}
+
+export interface HeartbeatResult {
+  status: Game['status'];
+  version: number;
+  opponentIdleMs: number | null;
+  timeoutMs: number;
 }
 
 async function hydrateTeamForGame(teamId: string): Promise<TeamWithRoster> {
@@ -175,12 +217,6 @@ function generateJoinCode(): string {
   return code;
 }
 
-/**
- * Generate a unique game ID
- */
-function generateGameId(): string {
-  return `game-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-}
 
 /**
  * Create initial game state
@@ -253,7 +289,7 @@ export async function createGame(
   simInput?: SimulationConfigInput,
   tier: GameTier = 'arcade'
 ): Promise<Game> {
-  const gameId = generateGameId();
+  const gameId = randomUUID();
   let joinCode = generateJoinCode();
 
   // Ensure unique join code
@@ -277,9 +313,10 @@ export async function createGame(
     homeTeam: await hydrateTeamForGame(teamId),
     createdAt: new Date().toISOString(),
     simulation: createSimulationConfig(simInput),
+    recentPlays: [],
   };
 
-  await gameRepository.save(game);
+  await gameRepository.create(game);
 
   return game;
 }
@@ -297,12 +334,15 @@ export async function joinGame(gameId: string, userId: string, teamId: string): 
   game.visitorTeamId = teamId;
   game.visitorUserId = userId;
   game.status = 'active';
+  game.startedAt = new Date().toISOString();
   game.visitorTeam = await hydrateTeamForGame(teamId);
   if (!game.homeTeam) {
     game.homeTeam = await hydrateTeamForGame(game.homeTeamId);
   }
 
-  await gameRepository.save(game);
+  // A concurrent join loses here and gets a conflict instead of overwriting
+  await saveOrConflict(game);
+  await notifyGameUpdated(game.id, game.version!);
 
   console.log(`🎮 Game ${gameId} activated: ${game.homeUserId} vs ${game.visitorUserId}`);
   return game;
@@ -330,30 +370,11 @@ export async function getUserActiveGames(userId: string): Promise<Game[]> {
 }
 
 /**
- * Save game state
+ * Apply one at-bat to the game in memory. The caller persists the result.
  */
-export async function saveGameState(gameId: string, state: GameState): Promise<void> {
-  const game = await gameRepository.getById(gameId);
-  if (!game) {
-    throw new Error('Game not found');
-  }
-
-  game.state = state;
-  await gameRepository.save(game);
-}
-
-/**
- * Record a move in the game
- * This is the core game logic integration point
- */
-export async function recordMove(
-  gameId: string,
-  userId: string,
-  input: MoveInput
-): Promise<MoveResult> {
-  const game = await gameRepository.getById(gameId);
-  if (!game || !game.state) {
-    throw new Error('Game not found');
+async function applyMove(game: Game, input: MoveInput): Promise<MoveResult> {
+  if (!game.state) {
+    throw new GameError('game_not_active', 'Game has no state', 400);
   }
 
   const state = game.state;
@@ -492,28 +513,11 @@ export async function recordMove(
   const pitcherName = pitcher?.playerData?.name || fallbackPitcherData?.fullName || `Pitcher #${pitcher?.mlbPlayerId ?? '?'}`;
   const description = generateDescription(outcome, batterName, pitcherName, runsScored, nextRandom(game));
 
-  // Save the move
-  const currentMoves = await gameRepository.getMoveCount(gameId);
-  await gameRepository.appendMove(gameId, {
-    moveNumber: currentMoves + 1,
-    userId,
-    data: {
-      diceRolls: input.diceRolls,
-      outcome,
-      runsScored,
-      outsRecorded,
-      batterIndex,
-    },
-  });
-
   if (!game.simulation) {
     game.simulation = createSimulationConfig();
   }
-  game.simulation.turnIndex = currentMoves + 1;
-
-  // Save game state + simulation metadata together
+  game.simulation.turnIndex += 1;
   game.state = newState;
-  await gameRepository.save(game);
 
   return {
     diceRolls: input.diceRolls,
@@ -544,43 +548,154 @@ export async function recordMove(
   };
 }
 
-export async function generateDiceRoll(gameId: string): Promise<[number, number]> {
-  const game = await gameRepository.getById(gameId);
-  if (!game) {
-    throw new Error('Game not found');
-  }
-
-  const d1 = Math.floor(nextRandom(game) * 6) + 1;
-  const d2 = Math.floor(nextRandom(game) * 6) + 1;
-  await gameRepository.save(game);
-  return [d1, d2];
+function isUserTurn(game: Game, userId: string): boolean {
+  if (!game.state) return false;
+  // Top of inning = visitor bats (visitor rolls); bottom = home bats
+  return game.state.isTopOfInning ? userId === game.visitorUserId : userId === game.homeUserId;
 }
 
-/**
- * End a game (either by completion or forfeit)
- */
-export async function endGame(gameId: string, winnerId: string): Promise<GameEndResult> {
+function sideOf(game: Game, userId: string): 'home' | 'visitor' | null {
+  if (userId === game.homeUserId) return 'home';
+  if (userId === game.visitorUserId) return 'visitor';
+  return null;
+}
+
+async function loadForParticipant(gameId: string, userId: string): Promise<Game> {
   const game = await gameRepository.getById(gameId);
   if (!game) {
-    throw new Error('Game not found');
+    throw new GameError('not_found', 'Game not found', 404);
   }
+  if (!sideOf(game, userId)) {
+    throw new GameError('forbidden', 'You are not a participant in this game', 403);
+  }
+  return game;
+}
 
+async function saveOrConflict(game: Game): Promise<void> {
+  try {
+    await gameRepository.update(game);
+  } catch (error) {
+    if (error instanceof GameConflictError) {
+      throw new GameError('conflict', 'Game changed, please retry', 409);
+    }
+    throw error;
+  }
+}
+
+function finish(game: Game, winnerId: string, reason: GameEndReason): GameEndResult {
   const loserId = game.homeUserId === winnerId ? game.visitorUserId! : game.homeUserId;
 
   game.status = 'completed';
   game.winnerId = winnerId;
   game.loserId = loserId;
+  game.endReason = reason;
   game.completedAt = new Date().toISOString();
 
-  await gameRepository.save(game);
-  await gameRepository.removeJoinCode(game.joinCode);
+  return { winnerId, loserId, finalScore: game.state?.scores, reason };
+}
 
-  return {
-    winnerId,
-    loserId,
-    finalScore: game.state?.scores,
-    reason: game.state?.isGameOver ? 'completed' : 'forfeit',
-  };
+/**
+ * Take the current player's turn: roll server-side, resolve the at-bat, end
+ * the game if it's over, and persist it all as one versioned write.
+ */
+export async function playTurn(gameId: string, userId: string): Promise<TurnResult> {
+  const game = await loadForParticipant(gameId, userId);
+  if (game.status !== 'active') {
+    throw new GameError('game_not_active', 'Game is not active', 400);
+  }
+  if (!isUserTurn(game, userId)) {
+    throw new GameError('not_your_turn', "It's not your turn", 409);
+  }
+
+  const d1 = Math.floor(nextRandom(game) * 6) + 1;
+  const d2 = Math.floor(nextRandom(game) * 6) + 1;
+  const result = await applyMove(game, { diceRolls: [d1, d2] });
+  const play: PlayRecord = { ...result, moveNumber: game.simulation!.turnIndex };
+
+  game.recentPlays = [...(game.recentPlays ?? []), play].slice(-RECENT_PLAYS_LIMIT);
+
+  if (result.newState.isGameOver) {
+    const [visitorScore, homeScore] = result.newState.scores;
+    const winnerId = homeScore > visitorScore ? game.homeUserId : game.visitorUserId!;
+    finish(game, winnerId, 'completed');
+  }
+
+  await saveOrConflict(game);
+
+  // History is best effort: the versioned game row above is the source of truth
+  try {
+    await gameRepository.appendMove(gameId, {
+      moveNumber: play.moveNumber,
+      userId,
+      inning: result.playContext.inning,
+      isTopOfInning: result.playContext.isTopOfInning,
+      diceRolls: result.diceRolls,
+      outcome: result.outcome,
+      description: result.description,
+      runsScored: result.runsScored,
+      stateAfter: result.newState,
+    });
+  } catch (error) {
+    console.error(`Failed to record move ${play.moveNumber} for game ${gameId}:`, error);
+  }
+
+  await notifyGameUpdated(gameId, game.version!);
+  return { play, game };
+}
+
+/**
+ * End a game early, with the given user as the winner.
+ */
+export async function endGame(
+  gameId: string,
+  winnerId: string,
+  reason: GameEndReason = 'forfeit'
+): Promise<GameEndResult> {
+  const game = await gameRepository.getById(gameId);
+  if (!game) {
+    throw new GameError('not_found', 'Game not found', 404);
+  }
+
+  const result = finish(game, winnerId, reason);
+  await saveOrConflict(game);
+  await notifyGameUpdated(gameId, game.version!);
+  return result;
+}
+
+/**
+ * Called periodically by each player on the game screen. Records presence
+ * and forfeits an opponent who has been gone longer than the timeout.
+ */
+export async function heartbeat(gameId: string, userId: string, now = new Date()): Promise<HeartbeatResult> {
+  const game = await loadForParticipant(gameId, userId);
+  const side = sideOf(game, userId)!;
+  await gameRepository.touchPresence(gameId, side, now.toISOString());
+
+  let opponentIdleMs: number | null = null;
+  let status = game.status;
+  let version = game.version ?? 0;
+
+  if (game.status === 'active') {
+    const opponentSeen = side === 'home' ? game.visitorLastSeenAt : game.homeLastSeenAt;
+    // Before the first heartbeat, measure from when the game started
+    const since = opponentSeen ?? game.startedAt ?? game.createdAt;
+    opponentIdleMs = Math.max(0, now.getTime() - new Date(since).getTime());
+
+    if (opponentIdleMs > DISCONNECT_TIMEOUT_MS) {
+      try {
+        finish(game, userId, 'disconnect_timeout');
+        await saveOrConflict(game);
+        await notifyGameUpdated(gameId, game.version!);
+        status = game.status;
+        version = game.version!;
+      } catch (error) {
+        // Someone else changed the game first (e.g. the opponent came back and rolled)
+        if (!(error instanceof GameError && error.code === 'conflict')) throw error;
+      }
+    }
+  }
+
+  return { status, version, opponentIdleMs, timeoutMs: DISCONNECT_TIMEOUT_MS };
 }
 
 /**

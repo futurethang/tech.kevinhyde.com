@@ -5,11 +5,11 @@
     "skipLibCheck": true,
     "strict": false,
     "noImplicitAny": false,
-    "declaration": false,
+    "noEmit": true,
     "noImplicitReturns": false,
     "noUnusedLocals": false,
     "noUnusedParameters": false
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "../contracts/**/*.ts"],
   "exclude": ["node_modules", "dist", "src/__tests__/**", "src/scripts/**", "test-*.ts", "check-*.ts"]
 }

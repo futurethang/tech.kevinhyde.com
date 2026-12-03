@@ -2,9 +2,8 @@ import 'dotenv/config';
 import { createApp } from './server.js';
 
 const PORT = process.env.PORT || 3000;
-const { httpServer } = createApp();
+const { app } = createApp();
 
-httpServer.listen(PORT, () => {
-  console.log(`🎲 Dice Baseball server running on port ${PORT}`);
-  console.log(`📡 WebSocket server ready for connections`);
+app.listen(PORT, () => {
+  console.log(`🎲 Dice Baseball API running on port ${PORT}`);
 });

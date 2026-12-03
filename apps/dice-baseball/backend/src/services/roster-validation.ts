@@ -4,7 +4,7 @@
  * Validates team rosters and batting orders for Dice Baseball.
  */
 
-import type { TierProfile } from '../../contracts/tier.js';
+import type { TierProfile } from '../../../contracts/tier.js';
 
 export const REQUIRED_POSITIONS = [
   'C',

@@ -2,7 +2,6 @@ import { Router, type Request, type Response, type NextFunction } from 'express'
 import { clearUsers, createDevUserWithDefaultTeams } from './auth.js';
 import { clearAllTeams, getTeams } from '../services/team-service.js';
 import { clearAllGames, createGame, joinGame } from '../services/game-service.js';
-import { clearSocketState } from '../socket/index.js';
 
 const router = Router();
 
@@ -25,10 +24,9 @@ function requireDevKey(req: Request, res: Response, next: NextFunction): void {
 router.use(requireDevKey);
 
 router.post('/reset', async (_req: Request, res: Response) => {
-  clearUsers();
+  await clearUsers();
   await clearAllTeams();
   await clearAllGames();
-  clearSocketState();
 
   return res.status(200).json({
     ok: true,

@@ -13,7 +13,7 @@ import {
   getTierProfile,
   type GameTier,
   type TierProfile,
-} from '../../../contracts/tier.js';
+} from '../../../../contracts/tier.js';
 
 import {
   resolveAtBat,
