@@ -16,8 +16,10 @@ test('disconnect-reconnect: opponent disconnect notice appears and clears on rec
   });
 
   await session.pageA.close();
+  // Instant with Realtime Presence; up to ~25s on the heartbeat-only fallback
+  // (local runs use the in-memory store, which has no Realtime)
   await expect(session.pageB.getByTestId('game-opponent-disconnected')).toBeVisible({
-    timeout: 10_000,
+    timeout: 35_000,
   });
 
   const reconnectedPageA = await session.contextA.newPage();

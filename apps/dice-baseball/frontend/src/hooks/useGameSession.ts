@@ -1,12 +1,12 @@
 /**
- * useGameSession - WebSocket lifecycle, event handlers, and game actions
+ * useGameSession - game sync lifecycle, event handlers, and game actions
  */
 
 import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../stores/gameStore';
 import { useAuthStore } from '../stores/authStore';
 import * as api from '../services/api';
-import * as socket from '../services/socket';
+import * as gameSync from '../services/gameSync';
 import type { RollResultEvent } from '../types/contracts/index.js';
 import type { GameState, GameTier, TierProfile, Game } from '../types';
 
@@ -69,18 +69,17 @@ export function useGameSession(gameId: string | undefined) {
           }
         }
 
-        await socket.connect();
         setConnected(true);
-        socket.clearHandlers();
+        gameSync.clearHandlers();
 
         const unsubs = [
-          socket.on<{ state: GameState; tier?: GameTier; rules?: TierProfile }>('game:state', ({ state, tier, rules }) => {
+          gameSync.on<{ state: GameState; tier?: GameTier; rules?: TierProfile }>('game:state', ({ state, tier, rules }) => {
             setGameState(state);
             if (tier && rules) {
               setTierAndRules(tier, rules);
             }
           }),
-          socket.on<RollResultEvent>('game:roll-result', (result) => {
+          gameSync.on<RollResultEvent>('game:roll-result', (result) => {
             setLastRoll(result.diceRolls, result.outcome);
             setGameState(result.newState);
             addPlayLogEntry(result);
@@ -95,23 +94,24 @@ export function useGameSession(gameId: string | undefined) {
 
             setError('');
           }),
-          socket.on<{ winnerId: string }>('game:ended', ({ winnerId }) => {
+          gameSync.on<{ winnerId: string }>('game:ended', ({ winnerId }) => {
             setGameEnded(true);
             setWinner(winnerId);
           }),
-          socket.on<{ userId: string }>('opponent:connected', () => {
+          gameSync.on<{ userId: string }>('opponent:connected', () => {
             setOpponentConnected(true);
           }),
-          socket.on<{ userId: string; timeout: number }>('opponent:disconnected', ({ timeout }) => {
+          gameSync.on<{ userId: string; timeout: number }>('opponent:disconnected', ({ timeout }) => {
             setOpponentConnected(false, timeout);
           }),
-          socket.on<{ error: string; message: string }>('error', ({ message }) => {
+          gameSync.on<{ error: string; message: string }>('error', ({ message }) => {
             setError(message);
             setRolling(false);
           }),
         ];
 
-        setTimeout(() => socket.joinGame(id), 100);
+        const me = useAuthStore.getState().user;
+        if (me) gameSync.watchGame(game, me.id);
 
         return () => unsubs.forEach((u) => u?.());
       } catch (err: unknown) {
@@ -138,8 +138,8 @@ export function useGameSession(gameId: string | undefined) {
       cleanup?.();
       if (holdTimeoutRef.current) clearTimeout(holdTimeoutRef.current);
       setIsResultHold(false);
-      socket.clearHandlers();
-      socket.disconnect();
+      gameSync.clearHandlers();
+      gameSync.stop();
       resetGame();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Zustand actions are stable; only re-run on gameId change
@@ -160,13 +160,13 @@ export function useGameSession(gameId: string | undefined) {
     const { isMyTurn, isRolling } = useGameStore.getState();
     if (!isMyTurn || isRolling || isResultHold) return;
     setRolling(true);
-    socket.rollDice(gameId);
+    void gameSync.rollDice(gameId);
   }
 
   function handleForfeit() {
     if (!gameId) return;
     if (confirm('Are you sure you want to forfeit?')) {
-      socket.forfeitGame(gameId);
+      void gameSync.forfeitGame(gameId);
     }
   }
 

@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 const FRONTEND_PORT = Number(process.env.E2E_FRONTEND_PORT ?? 5173);
 const BACKEND_PORT = Number(process.env.E2E_BACKEND_PORT ?? 3001);
 const baseURL =
-  process.env.E2E_BASE_URL ?? `http://127.0.0.1:${FRONTEND_PORT}/apps/dice-baseball`;
+  process.env.E2E_BASE_URL ?? `http://127.0.0.1:${FRONTEND_PORT}`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -36,7 +36,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `CORS_ORIGIN=http://127.0.0.1:${FRONTEND_PORT} PORT=${BACKEND_PORT} GAME_SIM_MODE=${process.env.E2E_GAME_SIM_MODE ?? 'deterministic'} GAME_SIM_SEED=${process.env.E2E_GAME_SIM_SEED ?? 'playwright-seed'} npm run dev`,
+      // In-memory store unless the caller points DATA_STORE at Supabase
+      command: `DATA_STORE=${process.env.DATA_STORE ?? 'memory'} JWT_SECRET=${process.env.JWT_SECRET ?? 'e2e-local-secret'} CORS_ORIGIN=http://127.0.0.1:${FRONTEND_PORT} PORT=${BACKEND_PORT} GAME_SIM_MODE=${process.env.E2E_GAME_SIM_MODE ?? 'deterministic'} GAME_SIM_SEED=${process.env.E2E_GAME_SIM_SEED ?? 'playwright-seed'} npm run dev`,
       cwd: '../backend',
       port: BACKEND_PORT,
       reuseExistingServer: true,
@@ -45,7 +46,7 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: `VITE_API_URL=http://127.0.0.1:${BACKEND_PORT}/api VITE_WS_URL=http://127.0.0.1:${BACKEND_PORT} npm run dev -- --host 127.0.0.1 --port ${FRONTEND_PORT}`,
+      command: `VITE_API_URL=http://127.0.0.1:${BACKEND_PORT}/api npm run dev -- --host 127.0.0.1 --port ${FRONTEND_PORT}`,
       cwd: '.',
       port: FRONTEND_PORT,
       reuseExistingServer: true,
