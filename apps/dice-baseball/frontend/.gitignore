@@ -1,2 +1,10 @@
 playwright-report/
 test-results/
+
+# Vercel
+.vercel
+
+# Local env
+.env
+.env.*
+!.env.example
