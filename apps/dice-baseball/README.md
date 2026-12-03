@@ -34,6 +34,9 @@ A two-player dice baseball game PWA. Roll dice and play ball!
 
 ## Architecture & Contracts
 
+- Hosting (Vercel + Supabase) and how games sync: `DEPLOYMENT.md`
+- Commands: `CLI-DEPLOYMENT.md`
+
 - Local architecture baseline: `docs/LOCAL-ARCHITECTURE.md`
-- Current REST/socket contracts: `docs/LOCAL-CONTRACTS.md`
+- REST contracts (socket events there are historical): `docs/LOCAL-CONTRACTS.md`
 - Visual two-player autoplay harness: `docs/UX-AUTOPLAY.md`

@@ -65,8 +65,16 @@ jobs:
               continue
             fi
 
+            # Apps hosted elsewhere publish only a redirect, plus a service
+            # worker that retires the one an old install still has
+            if [ -f "$dir/pages-redirect.url" ]; then
+              target=$(tr -d '[:space:]' < "$dir/pages-redirect.url")
+              echo "Redirecting moved app: $app_name -> $target"
+              mkdir -p "dist/apps/$app_name"
+              sed "s#__TARGET__#$target#g" .github/pages-redirect/index.html > "dist/apps/$app_name/index.html"
+              cp .github/pages-redirect/sw.js "dist/apps/$app_name/sw.js"
             # Determine source: built apps have dist/, static apps don't
-            if [ -d "$dir/dist" ]; then
+            elif [ -d "$dir/dist" ]; then
               # React/Vite app - copy built output
               echo "Copying built app: $app_name"
               mkdir -p "dist/apps/$app_name"
