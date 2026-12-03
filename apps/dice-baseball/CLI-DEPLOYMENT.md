@@ -62,9 +62,9 @@ vercel env ls
 ## Deploy
 
 ```bash
-vercel build && vercel deploy --prebuilt   # preview, built locally
+vercel build && vercel deploy --prebuilt --target=preview   # preview, built locally
 # or
-vercel deploy                              # preview, built on Vercel
+vercel deploy --target=preview              # preview, built on Vercel
 ```
 
 Check a deployment:

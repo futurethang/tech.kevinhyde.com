@@ -53,7 +53,7 @@ mlb-full:
 	cd backend && npm run sync:full
 
 preview:
-	cd $(ROOT) && vercel deploy
+	cd $(ROOT) && vercel deploy --target=preview
 
 health:
 	@test -n "$(URL)" || (echo "usage: make health URL=https://..." && exit 1)
