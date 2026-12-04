@@ -9,7 +9,7 @@ import toast from 'react-hot-toast';
 import { Button } from '../common';
 import { Header } from '../layout/Header';
 import { Field, FIELD_SPOTS } from '../riso';
-import { useClubs } from '../riso/ClubGrid';
+import { useClubs } from '../../hooks/useClubs';
 import { Sheet } from '../riso/Sheet';
 import { useTeamStore } from '../../stores/teamStore';
 import * as api from '../../services/api';
