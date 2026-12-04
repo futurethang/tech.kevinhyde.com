@@ -97,6 +97,7 @@
       "type": "react",
       "status": "live",
       "createdAt": "2026-02-22",
+      "url": "https://dice-baseball.vercel.app/",
       "tags": ["game", "multiplayer", "sports", "mlb", "realtime"]
     },
     {
