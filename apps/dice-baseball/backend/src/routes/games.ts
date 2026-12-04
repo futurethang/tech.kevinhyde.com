@@ -11,7 +11,7 @@ import { authMiddleware } from '../middleware/auth.js';
 import * as gameService from '../services/game-service.js';
 import * as teamService from '../services/team-service.js';
 import { validateRoster, validateBattingOrder } from '../services/roster-validation.js';
-import { isValidTier, type GameTier } from '../../contracts/tier.js';
+import { isValidTier, type GameTier } from '../../../contracts/tier.js';
 
 const router = Router();
 
@@ -206,6 +206,9 @@ router.post('/join', async (req: AuthenticatedRequest, res: Response) => {
 
     return res.status(200).json(updatedGame);
   } catch (error) {
+    if (error instanceof gameService.GameError && error.code === 'conflict') {
+      return res.status(409).json({ error: 'game_already_started', message: 'This game has already started' });
+    }
     console.error('Error joining game:', error);
     return res.status(500).json({
       error: 'internal_error',
@@ -317,7 +320,7 @@ router.post('/:id/forfeit', async (req: AuthenticatedRequest, res: Response) => 
     const winnerId = game.homeUserId === userId ? game.visitorUserId! : game.homeUserId;
 
     // End the game
-    const result = await gameService.endGame(id, winnerId);
+    const result = await gameService.endGame(id, winnerId, 'forfeit');
 
     return res.status(200).json({
       message: 'Game forfeited',
@@ -325,10 +328,65 @@ router.post('/:id/forfeit', async (req: AuthenticatedRequest, res: Response) => 
       loserId: result.loserId,
     });
   } catch (error) {
+    if (error instanceof gameService.GameError) {
+      return res.status(error.status).json({ error: error.code, message: error.message });
+    }
     console.error('Error forfeiting game:', error);
     return res.status(500).json({
       error: 'internal_error',
       message: 'Failed to forfeit game',
+    } as ApiError);
+  }
+});
+
+/**
+ * POST /api/games/:id/roll
+ * Take your turn. The server rolls the dice; the response carries the play
+ * and the updated game. The opponent learns about it via Realtime + refetch.
+ */
+router.post('/:id/roll', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ error: 'unauthorized', message: 'Not authenticated' });
+    }
+
+    const result = await gameService.playTurn(req.params.id, userId);
+    return res.status(200).json(result);
+  } catch (error) {
+    if (error instanceof gameService.GameError) {
+      return res.status(error.status).json({ error: error.code, message: error.message });
+    }
+    console.error('Error processing roll:', error);
+    return res.status(500).json({
+      error: 'internal_error',
+      message: 'Failed to process roll',
+    } as ApiError);
+  }
+});
+
+/**
+ * POST /api/games/:id/heartbeat
+ * Sent every few seconds from the game screen. Keeps you "connected" and
+ * forfeits an opponent who has been gone longer than the timeout.
+ */
+router.post('/:id/heartbeat', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ error: 'unauthorized', message: 'Not authenticated' });
+    }
+
+    const result = await gameService.heartbeat(req.params.id, userId);
+    return res.status(200).json(result);
+  } catch (error) {
+    if (error instanceof gameService.GameError) {
+      return res.status(error.status).json({ error: error.code, message: error.message });
+    }
+    console.error('Error processing heartbeat:', error);
+    return res.status(500).json({
+      error: 'internal_error',
+      message: 'Failed to process heartbeat',
     } as ApiError);
   }
 });

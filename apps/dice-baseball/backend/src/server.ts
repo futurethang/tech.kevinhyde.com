@@ -1,7 +1,6 @@
 import express, { type Request, type Response, type NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { createServer } from 'http';
 import type { HealthResponse, ApiError } from './types/index.js';
 import { authMiddleware } from './middleware/auth.js';
 import authRoutes from './routes/auth.js';
@@ -9,10 +8,14 @@ import mlbRoutes from './routes/mlb.js';
 import teamRoutes from './routes/teams.js';
 import gameRoutes from './routes/games.js';
 import devRoutes from './routes/dev.js';
-import { createSocketServer } from './socket/index.js';
+import { assertConfig } from './config.js';
 
 export function createApp() {
+  assertConfig();
+
   const app = express();
+  // Behind Vercel's proxy; needed for correct client IPs and protocol
+  app.set('trust proxy', 1);
 
   // CORS must come before helmet for proper preflight handling
   app.use(cors({
@@ -29,14 +32,17 @@ export function createApp() {
   // Body parsing
   app.use(express.json());
 
-  // Health check endpoint (no auth required)
-  app.get('/health', (_req: Request, res: Response<HealthResponse>) => {
+  // Health check endpoint (no auth required). /api/health is what the
+  // deployed site exposes; /health is kept for local tooling.
+  const health = (_req: Request, res: Response<HealthResponse>) => {
     res.json({
       status: 'ok',
       timestamp: new Date().toISOString(),
       version: '1.0.0',
     });
-  });
+  };
+  app.get('/health', health);
+  app.get('/api/health', health);
 
   // Protected routes use auth middleware
   app.get('/api/protected', authMiddleware, (req: Request, res: Response) => {
@@ -77,11 +83,5 @@ export function createApp() {
     });
   });
 
-  // Create HTTP server
-  const httpServer = createServer(app);
-  
-  // Initialize WebSocket server
-  const io = createSocketServer(httpServer);
-
-  return { app, httpServer, io };
+  return { app };
 }

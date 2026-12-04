@@ -96,6 +96,9 @@ export async function getPlayers(options: GetPlayersOptions): Promise<GetPlayers
  * Get a single player by MLB ID from Supabase database
  */
 export async function getPlayerById(mlbId: number): Promise<MLBPlayer | null> {
+  // Without a database (DATA_STORE=memory experiments) games fall back to
+  // league-average stats rather than failing
+  if (!process.env.SUPABASE_URL) return null;
   return await supabase.getMLBPlayerById(mlbId);
 }
 

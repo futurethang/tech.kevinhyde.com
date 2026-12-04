@@ -74,7 +74,7 @@ function App() {
           error: { duration: 4000, style: { borderLeft: '4px solid #c62828' } },
         }}
       />
-      <BrowserRouter basename="/apps/dice-baseball">
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <Routes>
           <Route path="/auth" element={<Auth />} />
           <Route path="/" element={

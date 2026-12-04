@@ -2,6 +2,8 @@
  * Shared Types - Dice Baseball V2 Frontend
  */
 
+import type { RollResultEvent } from './contracts/index.js';
+
 // ============================================
 // AUTH TYPES
 // ============================================
@@ -217,7 +219,16 @@ export interface Game {
   visitorTeam?: Team;
   createdAt: string;
   completedAt?: string;
+  winnerId?: string;
+  loserId?: string;
+  endReason?: 'completed' | 'forfeit' | 'disconnect_timeout';
+  /** Most recent plays, so a client that refetches can replay what it missed. */
+  recentPlays?: PlayRecord[];
+  /** Bumped by the server on every change. */
+  version?: number;
 }
+
+export type PlayRecord = RollResultEvent & { moveNumber: number };
 
 export interface PlayResult {
   diceRolls: [number, number];

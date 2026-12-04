@@ -6,10 +6,12 @@ interface Props {
   type: string;
   status: string;
   tags?: string[];
+  /** Set when the app is hosted elsewhere (e.g. its own Vercel deployment) */
+  url?: string;
 }
 
-const { slug, name, description, type, status, tags = [] } = Astro.props;
-const appUrl = `/apps/${slug}/`;
+const { slug, name, description, type, status, tags = [], url } = Astro.props;
+const appUrl = url ?? `/apps/${slug}/`;
 ---
 
 <a href={appUrl} class="app-card">

@@ -23,14 +23,14 @@ export interface AutoplayResult {
 
 export async function quickDevLogin(page: Page): Promise<void> {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect(page).toHaveURL(/\/apps\/dice-baseball\/auth$/);
+  await expect(page).toHaveURL(/\/auth$/);
   await page.getByTestId('auth-quick-login').click();
-  await expect(page).toHaveURL(/\/apps\/dice-baseball\/?$/);
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/?$/);
 }
 
 export async function openPlayPage(page: Page): Promise<void> {
   await page.getByTestId('nav-play-link').click();
-  await expect(page).toHaveURL(/\/apps\/dice-baseball\/play\/?$/);
+  await expect(page).toHaveURL(/\/play\/?$/);
 }
 
 export async function createGameAndGetJoinCode(hostPage: Page): Promise<string> {
@@ -45,7 +45,7 @@ export async function createGameAndGetJoinCode(hostPage: Page): Promise<string> 
 export async function joinGame(visitorPage: Page, joinCode: string): Promise<void> {
   await visitorPage.getByTestId('play-join-code-input').fill(joinCode);
   await visitorPage.getByTestId('play-join-game').click();
-  await expect(visitorPage).toHaveURL(/\/apps\/dice-baseball\/game\//);
+  await expect(visitorPage).toHaveURL(/\/game\//);
 }
 
 export async function startTwoPlayerGame(browser: Browser): Promise<GameLabSession> {
@@ -59,14 +59,14 @@ export async function startTwoPlayerGame(browser: Browser): Promise<GameLabSessi
 
   const joinCode = await createGameAndGetJoinCode(pageA);
   await joinGame(pageB, joinCode);
-  await expect(pageA).toHaveURL(/\/apps\/dice-baseball\/game\//);
+  await expect(pageA).toHaveURL(/\/game\//);
   const gameUrl = pageA.url();
 
   return { contextA, contextB, pageA, pageB, gameUrl };
 }
 
 export async function tryRoll(page: Page): Promise<boolean> {
-  if (!/\/apps\/dice-baseball\/game\//.test(page.url())) {
+  if (!/\/game\//.test(page.url())) {
     return false;
   }
 

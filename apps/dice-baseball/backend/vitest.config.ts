@@ -1,16 +1,14 @@
 import { defineConfig } from 'vitest/config';
-import path from 'path';
 
 export default defineConfig({
-  resolve: {
-    alias: {
-      '../../contracts/tier.js': path.resolve(__dirname, '../contracts/tier.ts'),
-      '../../../contracts/tier.js': path.resolve(__dirname, '../contracts/tier.ts'),
-    },
-  },
   test: {
     globals: true,
     environment: 'node',
+    env: {
+      NODE_ENV: 'test',
+      DATA_STORE: 'memory',
+      JWT_SECRET: 'test-secret-key-for-testing-only',
+    },
     setupFiles: ['./src/__tests__/setup.ts'],
     include: ['src/__tests__/**/*.test.ts'],
     coverage: {

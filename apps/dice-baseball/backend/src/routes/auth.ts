@@ -5,27 +5,17 @@
 import { Router, type Request, type Response } from 'express';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-import { v4 as uuidv4 } from 'uuid';
 import type { JWTPayload, ApiError } from '../types/index.js';
+import { getJwtSecret } from '../config.js';
 import { createTeam, updateRoster } from '../services/team-service.js';
 import type { RosterSlot } from '../services/roster-validation.js';
+import { userRepository, DuplicateUserError, type StoredUser } from '../repositories/user-repository.js';
 
 const router = Router();
 
-const JWT_SECRET = process.env.JWT_SECRET || 'test-secret-key-for-testing-only';
 const TOKEN_EXPIRY = '7d';
-
-// In-memory user storage (for development)
-interface StoredUser {
-  id: string;
-  email: string;
-  username: string;
-  passwordHash: string;
-  createdAt: Date;
-}
-
-const users: Map<string, StoredUser> = new Map();
-const emailIndex: Map<string, string> = new Map(); // email -> id
+// Mirrors the users.username CHECK constraints in the database
+const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,20}$/;
 
 function createTokenForUser(user: StoredUser): string {
   const payload: JWTPayload = {
@@ -33,24 +23,12 @@ function createTokenForUser(user: StoredUser): string {
     email: user.email,
   };
 
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: TOKEN_EXPIRY });
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: TOKEN_EXPIRY });
 }
 
 async function createStoredUser(email: string, username: string, password: string): Promise<StoredUser> {
   const passwordHash = await bcrypt.hash(password, 10);
-  const id = uuidv4();
-  const user: StoredUser = {
-    id,
-    email: email.toLowerCase(),
-    username,
-    passwordHash,
-    createdAt: new Date(),
-  };
-
-  users.set(id, user);
-  emailIndex.set(user.email, id);
-
-  return user;
+  return userRepository.create({ email, username, passwordHash });
 }
 
 // ============================================
@@ -82,15 +60,25 @@ router.post('/register', async (req: Request, res: Response<{ user: { id: string
       });
     }
 
-    // Check if email already exists
-    if (emailIndex.has(email.toLowerCase())) {
-      return res.status(409).json({
-        error: 'conflict',
-        message: 'Email already registered',
+    if (!USERNAME_PATTERN.test(username)) {
+      return res.status(400).json({
+        error: 'validation_error',
+        message: 'Username must be 3-20 characters: letters, numbers or underscores',
       });
     }
 
-    const user = await createStoredUser(email, username, password);
+    let user: StoredUser;
+    try {
+      user = await createStoredUser(email, username, password);
+    } catch (error) {
+      if (error instanceof DuplicateUserError) {
+        return res.status(409).json({
+          error: 'conflict',
+          message: error.field === 'email' ? 'Email already registered' : 'Username already taken',
+        });
+      }
+      throw error;
+    }
     const token = createTokenForUser(user);
 
     // For Quick Dev login (test accounts), create default teams with rosters
@@ -136,17 +124,8 @@ router.post('/login', async (req: Request, res: Response<{ user: { id: string; e
       });
     }
 
-    // Find user
-    const userId = emailIndex.get(email.toLowerCase());
-    if (!userId) {
-      return res.status(401).json({
-        error: 'unauthorized',
-        message: 'Invalid email or password',
-      });
-    }
-
-    const user = users.get(userId);
-    if (!user) {
+    const user = await userRepository.getByEmail(email);
+    if (!user || !user.passwordHash) {
       return res.status(401).json({
         error: 'unauthorized',
         message: 'Invalid email or password',
@@ -185,9 +164,8 @@ router.post('/login', async (req: Request, res: Response<{ user: { id: string; e
 // CLEAR (for testing)
 // ============================================
 
-export function clearUsers(): void {
-  users.clear();
-  emailIndex.clear();
+export async function clearUsers(): Promise<void> {
+  await userRepository.clear();
 }
 
 export interface DevUserSeed {

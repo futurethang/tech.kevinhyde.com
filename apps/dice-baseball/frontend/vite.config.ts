@@ -17,8 +17,8 @@ export default defineConfig({
         background_color: '#1a1a2e',
         display: 'standalone',
         orientation: 'portrait',
-        scope: '/apps/dice-baseball/',
-        start_url: '/apps/dice-baseball/',
+        scope: '/',
+        start_url: '/',
         icons: [
           {
             src: 'icon-baseball.svg',
@@ -34,9 +34,13 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        // The API shares the origin; never answer it with the app shell
+        navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/dice-baseball-api-production\.up\.railway\.app\/api\/.*/i,
+            // MLB player data is safe to serve briefly from cache; game,
+            // team and auth responses must always come from the network
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/api/mlb/'),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'api-cache',
@@ -50,7 +54,7 @@ export default defineConfig({
       }
     })
   ],
-  base: '/apps/dice-baseball/',
+  base: '/',
   build: {
     outDir: 'dist',
     sourcemap: true,
@@ -61,11 +65,6 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:3001',
         changeOrigin: true,
-      },
-      '/socket.io': {
-        target: 'http://localhost:3001',
-        changeOrigin: true,
-        ws: true,
       },
     },
   },

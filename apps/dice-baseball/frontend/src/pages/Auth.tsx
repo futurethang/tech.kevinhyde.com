@@ -55,9 +55,10 @@ export function Auth() {
     setLoading(true);
 
     try {
-      const timestamp = Date.now();
-      const testEmail = `test${timestamp}@example.com`;
-      const testUsername = `Player${timestamp.toString().slice(-5)}`;
+      // Random suffix: two tabs logging in the same millisecond must not collide
+      const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      const testEmail = `test${suffix}@example.com`;
+      const testUsername = `Player_${suffix}`.slice(0, 20);
 
       const response = await register(testEmail, testUsername, 'password123');
       setUser(response.user, response.token);

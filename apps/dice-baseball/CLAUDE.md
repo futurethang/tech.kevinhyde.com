@@ -30,7 +30,7 @@
 - Vite + React 18 + TypeScript
 - Tailwind CSS v4 with baseball-themed design
 - Zustand stores (auth, game, team)
-- Socket.io client for real-time events
+- Game sync over REST + Supabase Realtime (`services/gameSync.ts`)
 - React Router with all pages:
   - Home (dashboard)
   - Teams (list + create)
@@ -38,19 +38,21 @@
   - Play (create/join game)
   - Game (live game view)
 
+### Hosting (Dec 2026)
+
+Vercel (SPA + `/api` as one serverless function) with Supabase (Postgres +
+Realtime). Socket.IO is gone: turns are REST calls, and Realtime broadcasts
+tell the opponent to refetch. All state is in Supabase; in-memory storage is
+only for tests or `DATA_STORE=memory`. See `DEPLOYMENT.md` and `CLI-DEPLOYMENT.md`.
+
 ### Running Locally
 
 ```bash
-# Backend (port 3001)
-cd apps/dice-baseball/backend
-pnpm install
-PORT=3001 pnpm dev
-
-# Frontend (port 5173)
-cd apps/dice-baseball/frontend
-pnpm install
-pnpm dev
-# Access at http://localhost:5173/apps/dice-baseball/
+cd apps/dice-baseball
+make install
+cp backend/.env.example backend/.env   # JWT_SECRET + Supabase, or DATA_STORE=memory
+make dev
+# Access at http://localhost:5173/  (the app now lives at the site root)
 ```
 
 ---
@@ -859,22 +861,13 @@ All in `SERVICES.md` section 2:
 
 ## Environment Variables
 
-### Frontend (.env)
-```bash
-VITE_API_URL=http://localhost:3000/api
-VITE_WS_URL=ws://localhost:3000
-VITE_SUPABASE_URL=https://xxx.supabase.co
-VITE_SUPABASE_ANON_KEY=xxx
-```
+See `frontend/.env.example` and `backend/.env.example`. In short:
 
-### Backend (.env)
-```bash
-NODE_ENV=development
-PORT=3000
-SUPABASE_URL=https://xxx.supabase.co
-SUPABASE_SERVICE_KEY=xxx
-CORS_ORIGIN=http://localhost:5173
-```
+- Frontend: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (Realtime;
+  optional locally). `VITE_API_URL` defaults to same-origin `/api`.
+- Backend: `JWT_SECRET` (required, no default), `DATA_STORE`
+  (`supabase` default | `memory`), `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`
+  (secret key).
 
 ---
 
@@ -896,21 +889,9 @@ After all automated tests pass, verify these flows manually:
 
 ## Deployment
 
-### Frontend
-- Build: `npm run build` in frontend/
-- Output: `frontend/dist/`
-- Host: GitHub Pages at `tech.kevinhyde.com/apps/dice-baseball/`
-
-### Backend
-- Build: `npm run build` in backend/
-- Host: Railway or Render (WebSocket support)
-- Set all environment variables
-- Ensure cron jobs are running
-
-### Database
-- Supabase free tier is sufficient for MVP
-- Enable RLS policies before going live
-- Set up daily backups
+Vercel project `dice-baseball`, root `apps/dice-baseball/frontend`; the API
+function re-exports the esbuild bundle of `backend/`. Database migrations are
+in `supabase/supabase/migrations/`. Full details: `DEPLOYMENT.md`.
 
 ---
 
@@ -938,15 +919,13 @@ POST /api/games
 POST /api/games/join
 ```
 
-### WebSocket Events
+### Game sync (replaces WebSocket events)
 
 ```
-Client → Server:
-  game:ready, game:roll, game:forfeit
-
-Server → Client:
-  game:state, game:roll-result, game:ended,
-  opponent:connected, opponent:disconnected
+POST /api/games/:id/roll       take your turn (server rolls) → { play, game }
+POST /api/games/:id/heartbeat  every 5s; forfeits an opponent silent for 60s
+POST /api/games/:id/forfeit
+Realtime channel game:<id>     broadcast "updated" { version } → refetch; presence
 ```
 
 ---

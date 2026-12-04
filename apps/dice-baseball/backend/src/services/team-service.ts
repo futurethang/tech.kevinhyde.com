@@ -5,7 +5,7 @@
  * Uses in-memory storage for development, will connect to Supabase in production.
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import { validateRoster, validateBattingOrder, type RosterSlot } from './roster-validation.js';
 import { teamRepository } from '../repositories/team-repository.js';
 
@@ -49,7 +49,7 @@ export async function getTeamById(teamId: string): Promise<Team | null> {
  */
 export async function createTeam(userId: string, name: string): Promise<Team> {
   const team: Team = {
-    id: uuidv4(),
+    id: randomUUID(),
     name,
     userId,
     isActive: false,

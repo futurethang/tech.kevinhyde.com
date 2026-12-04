@@ -2,10 +2,12 @@
  * API Service - REST API client for Dice Baseball backend
  */
 
-import type { User, Team, Game, MLBPlayer, ApiError, GameTier } from '../types';
+import type { User, Team, Game, MLBPlayer, ApiError, GameTier, PlayRecord } from '../types';
 import type { AuthResponse as ContractAuthResponse, AuthUser } from '../types/contracts/index.js';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+// Same origin by default: Vercel serves the API under /api, and the Vite dev
+// server proxies /api to the local backend
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 // ============================================
 // AUTH API
@@ -116,7 +118,7 @@ async function fetchWithAuth<T>(
     if (response.status === 401) {
       const { useAuthStore } = await import('../stores/authStore');
       useAuthStore.getState().logout();
-      window.location.href = '/apps/dice-baseball/auth';
+      window.location.href = `${import.meta.env.BASE_URL}auth`;
     }
 
     throw error;
@@ -290,4 +292,19 @@ export async function forfeitGame(gameId: string): Promise<{ message: string; wi
   return fetchWithAuth(`/games/${gameId}/forfeit`, {
     method: 'POST',
   });
+}
+
+export async function rollTurn(gameId: string): Promise<{ play: PlayRecord; game: Game }> {
+  return fetchWithAuth(`/games/${gameId}/roll`, { method: 'POST' });
+}
+
+export interface HeartbeatResponse {
+  status: Game['status'];
+  version: number;
+  opponentIdleMs: number | null;
+  timeoutMs: number;
+}
+
+export async function sendHeartbeat(gameId: string): Promise<HeartbeatResponse> {
+  return fetchWithAuth(`/games/${gameId}/heartbeat`, { method: 'POST' });
 }

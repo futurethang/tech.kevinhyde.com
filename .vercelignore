@@ -1,0 +1,16 @@
+# Only Dice Baseball deploys to Vercel (project root: apps/dice-baseball/frontend).
+# Keep CLI uploads to what its build needs: the frontend, the backend it
+# bundles into the /api function, and the shared contracts.
+/*
+!/apps
+/apps/*
+!/apps/dice-baseball
+/apps/dice-baseball/*
+!/apps/dice-baseball/frontend
+!/apps/dice-baseball/backend
+!/apps/dice-baseball/contracts
+**/node_modules
+**/dist
+**/test-results
+**/playwright-report
+**/.env
