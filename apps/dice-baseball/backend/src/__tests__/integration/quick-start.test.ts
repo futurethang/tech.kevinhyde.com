@@ -111,6 +111,23 @@ describe('games against the computer', () => {
     expect([me.id, gameService.CPU_USER_ID]).toContain(current.winnerId);
   });
 
+  it('keeps each lineup in its own batting order across half-innings', async () => {
+    const { me, game } = await startCpuGame('order-seed');
+    const roll = () => request(app).post(`/api/games/${game.id}/roll`).set(auth(me.token));
+
+    // Play out the top of the first
+    let res = await roll();
+    while (res.body.game.state.isTopOfInning) res = await roll();
+    const visitorBatters = res.body.game.state.lineupIndex[0];
+    expect(visitorBatters).toBeGreaterThanOrEqual(3);
+
+    // The home side leads off with its own No. 1 hitter, not where the visitors stopped
+    const leadoff = game.homeTeam.roster.find((slot: { battingOrder: number | null }) => slot.battingOrder === 1);
+    const first = await roll();
+    expect(first.body.play.batter.mlbId).toBe(leadoff.mlbPlayerId);
+    expect(first.body.game.state.lineupIndex).toEqual([visitorBatters, 1]);
+  });
+
   it('cannot be joined by someone else', async () => {
     const { game } = await startCpuGame();
     const other = await register();

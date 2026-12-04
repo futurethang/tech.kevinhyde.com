@@ -246,6 +246,7 @@ function createInitialState(): GameState {
     scores: [0, 0],
     bases: [false, false, false],
     currentBatterIndex: 0,
+    lineupIndex: [0, 0],
     inningScores: [[0, 0]],
     teamStats: [emptyTeamStats(), emptyTeamStats()],
   };
@@ -456,7 +457,8 @@ async function applyMove(game: Game, input: MoveInput): Promise<MoveResult> {
   const pitchingTeam = state.isTopOfInning ? game.homeTeam : game.visitorTeam;
 
   // Get current batter from batting order
-  const batterIndex = state.currentBatterIndex % 9;
+  const side = state.isTopOfInning ? 0 : 1;
+  const batterIndex = (state.lineupIndex ? state.lineupIndex[side] : state.currentBatterIndex) % 9;
   const batter = battingTeam?.roster.find((r) => r.battingOrder === batterIndex + 1);
   const pitcher = pitchingTeam?.roster.find((r) => r.position === 'SP');
 
@@ -530,6 +532,12 @@ async function applyMove(game: Game, input: MoveInput): Promise<MoveResult> {
     outs: state.outs + outsRecorded,
     currentBatterIndex: state.currentBatterIndex + 1,
   };
+  // Each lineup keeps its own place in the order across innings
+  if (state.lineupIndex) {
+    const next: [number, number] = [...state.lineupIndex];
+    next[side] += 1;
+    newState.lineupIndex = next;
+  }
 
   // Update score
   if (runsScored > 0) {
