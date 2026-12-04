@@ -18,6 +18,7 @@ import {
   BATTING_POSITIONS,
   type RosterSlot,
 } from '../services/roster-validation.js';
+import { findClub, getClubLineup, lineupToRoster } from '../services/clubs.js';
 
 const router = Router();
 
@@ -77,6 +78,39 @@ router.post('/', authMiddleware, async (req: AuthenticatedRequest, res: Response
   const team = await createTeam(userId, name);
 
   return res.status(201).json(team);
+});
+
+/**
+ * POST /api/teams/from-club
+ * Create a complete, game-ready team from a real club's roster.
+ * Body: { clubId, name? }
+ */
+router.post('/from-club', authMiddleware, async (req: AuthenticatedRequest, res: Response) => {
+  const userId = req.user!.id;
+  const club = typeof req.body?.clubId === 'string' ? findClub(req.body.clubId) : undefined;
+  if (!club) {
+    return res.status(400).json({ error: 'validation_error', message: 'Unknown club' } as ApiError);
+  }
+  const parsedName = createTeamSchema.safeParse({ name: req.body?.name || club.nickname });
+  if (!parsedName.success) {
+    return res.status(400).json({
+      error: 'validation_error',
+      message: 'Invalid team name',
+      details: parsedName.error.flatten().fieldErrors,
+    } as ApiError);
+  }
+
+  const lineup = await getClubLineup(club);
+  if (!lineup) {
+    return res.status(404).json({
+      error: 'not_found',
+      message: `No roster available for the ${club.nickname}`,
+    } as ApiError);
+  }
+
+  const team = await createTeam(userId, parsedName.data.name);
+  const complete = await updateRoster(team.id, lineupToRoster(lineup));
+  return res.status(201).json(complete);
 });
 
 /**

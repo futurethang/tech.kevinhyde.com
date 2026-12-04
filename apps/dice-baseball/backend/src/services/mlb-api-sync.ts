@@ -79,8 +79,8 @@ interface MLBApiStats {
       inningsPitched?: string;
       earnedRuns?: number;
       whip?: string;
-      strikeoutsPer9?: string;
-      walksPer9?: string;
+      strikeoutsPer9Inn?: string;
+      walksPer9Inn?: string;
       homeRunsPer9?: string;
     };
   }>;
@@ -300,8 +300,9 @@ export class MLBApiSyncService {
       walks: stats.baseOnBalls || 0,
       strikeouts: stats.strikeOuts || 0,
       whip: parseFloat(stats.whip || '0'),
-      kPer9: parseFloat(stats.strikeoutsPer9 || '0'),
-      bbPer9: parseFloat(stats.walksPer9 || '0'),
+      // The MLB API names these strikeoutsPer9Inn / walksPer9Inn
+      kPer9: parseFloat(stats.strikeoutsPer9Inn || '0'),
+      bbPer9: parseFloat(stats.walksPer9Inn || '0'),
       hrPer9: parseFloat(stats.homeRunsPer9 || '0')
     };
   }

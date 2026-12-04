@@ -12,6 +12,7 @@ import * as gameService from '../services/game-service.js';
 import * as teamService from '../services/team-service.js';
 import { validateRoster, validateBattingOrder } from '../services/roster-validation.js';
 import { isValidTier, type GameTier } from '../../../contracts/tier.js';
+import { CLUBS, findClub } from '../services/clubs.js';
 
 const router = Router();
 
@@ -109,6 +110,63 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
       error: 'internal_error',
       message: 'Failed to create game',
     } as ApiError);
+  }
+});
+
+/**
+ * POST /api/games/cpu
+ * Start a game against the computer, which fields a real club.
+ * Body: { teamId, opponentClubId?, tier? }; a random club is picked when
+ * opponentClubId is omitted.
+ */
+router.post('/cpu', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const { teamId, opponentClubId, tier: requestedTier } = req.body ?? {};
+    const tier: GameTier = requestedTier && isValidTier(requestedTier) ? requestedTier : 'arcade';
+
+    if (!teamId) {
+      return res.status(400).json({ error: 'validation_error', message: 'Team ID is required' });
+    }
+    const team = await teamService.getTeamById(teamId);
+    if (!team) {
+      return res.status(404).json({ error: 'not_found', message: 'Team not found' });
+    }
+    if (team.userId !== userId) {
+      return res.status(403).json({ error: 'forbidden', message: 'You do not own this team' });
+    }
+    const problem = !team.roster?.length
+      ? 'Team roster is empty'
+      : validateRoster(team.roster).errors[0] ?? validateBattingOrder(team.roster).errors[0];
+    if (problem) {
+      return res.status(400).json({
+        error: 'validation_error',
+        message: `Team roster must be complete to start a game: ${problem}`,
+      });
+    }
+
+    const club = opponentClubId
+      ? findClub(String(opponentClubId))
+      : CLUBS[Math.floor(Math.random() * CLUBS.length)];
+    if (!club) {
+      return res.status(400).json({ error: 'validation_error', message: 'Unknown club' });
+    }
+
+    const simSeed = typeof req.body?.simSeed === 'string' && req.body.simSeed ? req.body.simSeed : undefined;
+    const game = await gameService.createCpuGame(
+      userId,
+      teamId,
+      club,
+      tier,
+      simSeed ? { mode: 'deterministic', seed: simSeed } : undefined
+    );
+    return res.status(201).json(game);
+  } catch (error) {
+    if (error instanceof gameService.GameError) {
+      return res.status(error.status).json({ error: error.code, message: error.message });
+    }
+    console.error('Error creating CPU game:', error);
+    return res.status(500).json({ error: 'internal_error', message: 'Failed to create game' } as ApiError);
   }
 });
 

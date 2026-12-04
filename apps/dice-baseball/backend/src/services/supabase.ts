@@ -145,7 +145,8 @@ const TEAM_ABBREV_TO_NAME: Record<string, string> = {
   'KC': 'Kansas City Royals',
   'HOU': 'Houston Astros',
   'TEX': 'Texas Rangers',
-  'OAK': 'Oakland Athletics',
+  'ATH': 'Athletics',
+  'OAK': 'Athletics',
   'LAA': 'Los Angeles Angels',
   'SEA': 'Seattle Mariners',
   'ATL': 'Atlanta Braves',
@@ -165,7 +166,7 @@ const TEAM_ABBREV_TO_NAME: Record<string, string> = {
   'SF': 'San Francisco Giants',
 };
 
-const AL_ABBREVS = ['NYY','BOS','TB','BAL','TOR','CLE','MIN','CWS','DET','KC','HOU','TEX','OAK','LAA','SEA'];
+const AL_ABBREVS = ['NYY','BOS','TB','BAL','TOR','CLE','MIN','CWS','DET','KC','HOU','TEX','ATH','LAA','SEA'];
 const NL_ABBREVS = ['ATL','MIA','NYM','PHI','WSH','MIL','CHC','CIN','PIT','STL','AZ','COL','LAD','SD','SF'];
 
 function getTeamNamesForLeague(league: string): string[] {
