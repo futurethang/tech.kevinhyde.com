@@ -1,55 +1,47 @@
 /**
- * Card Component - Color-block frame system
- * v5 Topps design: zero radius, grid gap borders, token colors
+ * Card: a printed panel with an ink keyline and an off-register shadow plate.
  */
 
-import { type ReactNode, type HTMLAttributes } from 'react';
+import { type CSSProperties, type ReactNode, type HTMLAttributes } from 'react';
 
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
   variant?: 'default' | 'interactive' | 'highlighted';
   padding?: 'none' | 'sm' | 'md' | 'lg';
+  /** Colour of the offset shadow plate */
+  plate?: string;
   children: ReactNode;
 }
+
+const paddingStyles = {
+  none: '',
+  sm: 'p-3',
+  md: 'p-4',
+  lg: 'p-6',
+};
 
 export function Card({
   variant = 'default',
   padding = 'md',
+  plate,
   className = '',
+  style,
   children,
   ...props
 }: CardProps) {
-  const paddingStyles = {
-    none: '',
-    sm: 'p-3',
-    md: 'p-4',
-    lg: 'p-6',
-  };
-
-  const interactiveClasses = variant === 'interactive'
-    ? 'hover:bg-[var(--color-surface-hover)] cursor-pointer transition-colors duration-200 gloss-surface'
-    : '';
-
-  const highlightedClasses = variant === 'highlighted'
-    ? 'gloss-surface aged-edge'
-    : '';
+  const shade =
+    plate ?? (variant === 'highlighted' ? 'var(--color-yellow)' : variant === 'interactive' ? 'var(--color-blue)' : 'var(--color-pink)');
 
   return (
     <div
-      className={`bg-black grid gap-[1px] ${className}`}
+      className={`plate ${variant === 'interactive' ? 'press cursor-pointer' : ''} ${paddingStyles[padding]} ${className}`}
+      style={{ '--plate': shade, ...style } as CSSProperties}
       {...props}
     >
-      <div
-        className={`bg-[var(--color-surface-card)] ${paddingStyles[padding]} ${interactiveClasses} ${highlightedClasses}`}
-      >
-        {children}
-      </div>
+      {children}
     </div>
   );
 }
 
-/**
- * Card Header - Title section
- */
 interface CardHeaderProps {
   title: string;
   subtitle?: string;
@@ -58,21 +50,16 @@ interface CardHeaderProps {
 
 export function CardHeader({ title, subtitle, action }: CardHeaderProps) {
   return (
-    <div className="flex items-start justify-between mb-4">
+    <div className="flex items-start justify-between gap-3 mb-4">
       <div>
-        <h3 className="text-lg font-display font-semibold text-[var(--color-text-primary)] ink-bleed">{title}</h3>
-        {subtitle && (
-          <p className="text-sm text-[var(--color-text-muted)] mt-0.5">{subtitle}</p>
-        )}
+        <h3 className="text-2xl">{title}</h3>
+        {subtitle && <p className="text-sm text-[var(--color-ink-soft)] mt-1">{subtitle}</p>}
       </div>
       {action && <div>{action}</div>}
     </div>
   );
 }
 
-/**
- * Card Content - Main content area
- */
 interface CardContentProps {
   children: ReactNode;
   className?: string;
@@ -82,18 +69,11 @@ export function CardContent({ children, className = '' }: CardContentProps) {
   return <div className={className}>{children}</div>;
 }
 
-/**
- * Card Footer - Action buttons area
- */
 interface CardFooterProps {
   children: ReactNode;
   className?: string;
 }
 
 export function CardFooter({ children, className = '' }: CardFooterProps) {
-  return (
-    <div className={`mt-4 pt-4 border-t border-[var(--color-text-dim)] ${className}`}>
-      {children}
-    </div>
-  );
+  return <div className={`mt-4 pt-4 border-t-2 border-dashed border-[var(--color-ink)] ${className}`}>{children}</div>;
 }

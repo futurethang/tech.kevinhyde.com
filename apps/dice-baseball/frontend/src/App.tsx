@@ -9,6 +9,7 @@ import { Home } from './pages/Home';
 import { Teams } from './pages/Teams';
 import { Players } from './pages/Players';
 import { Play } from './pages/Play';
+import { Start } from './pages/Start';
 import { Game } from './pages/Game';
 import { Auth } from './pages/Auth';
 import { NotFound } from './pages/NotFound';
@@ -69,9 +70,19 @@ function App() {
         position="top-center"
         toastOptions={{
           duration: 3000,
-          style: { background: '#16213e', color: '#e8e0d4', borderRadius: 0 },
-          success: { duration: 3000, style: { borderLeft: '4px solid #4caf50' } },
-          error: { duration: 4000, style: { borderLeft: '4px solid #c62828' } },
+          style: {
+            background: '#fbf7ee',
+            color: '#1e1b18',
+            border: '2.5px solid #1e1b18',
+            borderRadius: 0,
+            boxShadow: '4px 4px 0 #0078bf',
+            fontFamily: 'var(--font-cond)',
+            fontWeight: 700,
+            fontSize: '17px',
+            textTransform: 'uppercase',
+          },
+          success: { duration: 3000, style: { boxShadow: '4px 4px 0 #00a95c' } },
+          error: { duration: 4000, style: { boxShadow: '4px 4px 0 #f15060' } },
         }}
       />
       <BrowserRouter basename={import.meta.env.BASE_URL}>
@@ -97,6 +108,11 @@ function App() {
               <Players />
             </ProtectedRoute>
           } />
+          <Route path="/start" element={
+            <ProtectedRoute>
+              <Start />
+            </ProtectedRoute>
+          } />
           <Route path="/play" element={
             <ProtectedRoute>
               <Play />
@@ -111,14 +127,14 @@ function App() {
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>
-      {/* Global paper grain overlay */}
+      {/* Paper grain over everything, like ink on uncoated stock */}
       <div
         className="fixed inset-0 z-[9999] pointer-events-none"
         style={{
-          opacity: 0.08,
-          mixBlendMode: 'screen',
+          opacity: 0.07,
+          mixBlendMode: 'multiply',
           filter: 'url(#paper-noise)',
-          background: '#a09080',
+          background: '#8a7f73',
         }}
       />
     </ErrorBoundary>

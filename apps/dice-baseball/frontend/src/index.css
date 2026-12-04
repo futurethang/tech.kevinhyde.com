@@ -1,45 +1,91 @@
 @import 'tailwindcss';
+@import '@fontsource/bowlby-one/latin-400.css';
+@import '@fontsource/barlow-condensed/latin-600.css';
+@import '@fontsource/barlow-condensed/latin-700.css';
+@import '@fontsource/barlow-condensed/latin-800.css';
+@import '@fontsource-variable/bricolage-grotesque/index.css';
+
+/*
+ * RISO CARD
+ * Everything is "printed" in a few spot inks on warm paper: flat fills, thick
+ * ink keylines, hard offset shadows in a second ink (the off-register look)
+ * and halftone dots for tone. No gradients, no blur.
+ */
 
 @theme {
-  /* ===== SURFACES (dark navy palette) ===== */
-  --color-surface-page: #1a1a2e;
-  --color-surface-card: #16213e;
-  --color-surface-elevated: #1a2744;
-  --color-surface-hover: #2a3a5c;
-  --color-surface-scoreboard: #0a0a14;
+  /* Paper */
+  --color-paper: #f4ecdd;
+  --color-paper-light: #fbf7ee;
+  --color-paper-dark: #e7dbc4;
 
-  /* ===== ACCENTS (Griffey-card sampled) ===== */
-  --color-topps-gold: #E9D447;
-  --color-topps-gold-shadow: #B0A030;
-  --color-topps-blue: #3D8AC5;
-  --color-topps-blue-shadow: #2A6B9E;
-  --color-card-red: #c62828;
-  --color-card-red-shadow: #8e0000;
-  --color-nameplate-orange: #CE632A;
-  --color-stadium-green: #4caf50;
-  --color-stadium-green-shadow: #2e7d32;
+  /* Spot inks */
+  --color-ink: #1e1b18;
+  --color-ink-soft: #4b423b;
+  --color-ink-faint: #8a7f73;
+  --color-pink: #ff48b0;
+  --color-pink-deep: #d6247f;
+  --color-blue: #0078bf;
+  --color-yellow: #ffe800;
+  --color-green: #00a95c;
+  --color-green-deep: #00804a;
+  --color-red: #f15060;
+  --color-orange: #ff6c2f;
+  --color-teal: #00838a;
+  --color-violet: #765ba7;
 
-  /* ===== TEXT ===== */
-  --color-text-primary: #e8e0d4;
-  --color-text-secondary: #c8b89a;
-  --color-text-muted: #8a8070;
-  --color-text-dim: #5a5a6a;
-  --color-text-dirt: #4a3425;
+  /* Type */
+  --font-varsity: 'Bowlby One', 'Impact', sans-serif;
+  --font-cond: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --font-body: 'Bricolage Grotesque Variable', system-ui, sans-serif;
 
-  /* ===== TYPOGRAPHY ===== */
-  --font-script: 'Pacifico', cursive;
-  --font-display: 'Oswald', sans-serif;
-  --font-score: 'Doto', monospace;
-  --font-body: 'Inter', sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  /* Legacy names, remapped onto the inks so older screens print correctly */
+  --color-surface-page: #f4ecdd;
+  --color-surface-card: #fbf7ee;
+  --color-surface-elevated: #fbf7ee;
+  --color-surface-hover: #ece2cf;
+  --color-surface-scoreboard: #1e1b18;
+  --color-topps-gold: #d6247f;
+  --color-topps-gold-shadow: #1e1b18;
+  --color-topps-blue: #0078bf;
+  --color-topps-blue-shadow: #1e1b18;
+  --color-card-red: #e23b4c;
+  --color-card-red-shadow: #1e1b18;
+  --color-nameplate-orange: #ff6c2f;
+  --color-stadium-green: #00965a;
+  --color-stadium-green-shadow: #1e1b18;
+  --color-text-primary: #1e1b18;
+  --color-text-secondary: #4b423b;
+  --color-text-muted: #6f655b;
+  --color-text-dim: #b9ad9c;
+  --color-text-dirt: #4b423b;
+  --font-script: 'Bowlby One', sans-serif;
+  --font-display: 'Barlow Condensed', sans-serif;
+  --font-score: 'Barlow Condensed', sans-serif;
+  --font-mono: 'Barlow Condensed', sans-serif;
+
+  --animate-wobble: wobble 0.5s ease-in-out;
+  --animate-pop: pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
 
-/* Base styles */
+/* ===== BASE ===== */
+
+html {
+  background: var(--color-paper);
+}
+
 body {
   @apply min-h-screen;
   font-family: var(--font-body);
-  background-color: var(--color-surface-page);
-  color: var(--color-text-primary);
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--color-ink);
+  background-color: var(--color-paper);
+  /* Paper fibre: two offset dot grids, barely there */
+  background-image:
+    radial-gradient(rgba(30, 27, 24, 0.045) 0.8px, transparent 1px),
+    radial-gradient(rgba(214, 36, 127, 0.035) 0.8px, transparent 1px);
+  background-size: 7px 7px, 11px 11px;
+  background-position: 0 0, 3px 5px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -50,181 +96,159 @@ body {
   @apply min-h-screen;
 }
 
-/* Typography */
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-display);
+  font-family: var(--font-cond);
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
+  line-height: 1;
 }
 
-.font-display {
-  font-family: var(--font-display);
-}
+.font-display { font-family: var(--font-cond); }
+.font-body { font-family: var(--font-body); }
+.font-mono { font-family: var(--font-cond); font-variant-numeric: tabular-nums; }
+.font-varsity { font-family: var(--font-varsity); font-weight: 400; letter-spacing: 0.01em; }
+.font-cond { font-family: var(--font-cond); }
+.tabular { font-variant-numeric: tabular-nums; }
 
-.font-body {
-  font-family: var(--font-body);
-}
-
-.font-mono {
-  font-family: var(--font-mono);
-}
-
-/* Touch-friendly defaults */
-button, a, [role="button"] {
-  @apply min-h-[48px];
+button, a, [role='button'] {
   touch-action: manipulation;
 }
 
-/* Focus styles for accessibility */
 :focus-visible {
-  outline: 2px solid var(--color-topps-gold);
+  outline: 3px solid var(--color-blue);
   outline-offset: 2px;
 }
 
-/* Custom scrollbar for dark theme */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+::selection {
+  background: var(--color-yellow);
+  color: var(--color-ink);
 }
 
-::-webkit-scrollbar-track {
-  background: var(--color-surface-card);
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--color-paper-dark); }
+::-webkit-scrollbar-thumb { background: var(--color-ink-faint); }
+
+/* ===== PRINT EFFECTS ===== */
+
+/* Headline overprint: ink letters with the pink plate slipped off-register */
+.misprint {
+  text-shadow: 3px 3px 0 var(--color-pink);
+}
+.misprint-blue {
+  text-shadow: 3px 3px 0 var(--color-blue);
+}
+.misprint-yellow {
+  text-shadow: 3px 3px 0 var(--color-yellow);
+}
+.misprint-sm {
+  text-shadow: 2px 2px 0 var(--color-pink);
 }
 
-::-webkit-scrollbar-thumb {
-  background: var(--color-text-dim);
+/* Printed block: ink keyline + a second plate offset behind it */
+.plate {
+  background: var(--color-paper-light);
+  border: 2.5px solid var(--color-ink);
+  box-shadow: 5px 5px 0 var(--plate, var(--color-pink));
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-muted);
+/* Pressable plates sink into their shadow */
+.press {
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.press:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 6px 6px 0 var(--plate, var(--color-pink));
+}
+.press:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: 1px 1px 0 var(--plate, var(--color-pink));
 }
 
-/* ===== v5 TEXTURE UTILITIES ===== */
-
-/* Ink bleed — warm text-shadow for print feel */
-.ink-bleed {
-  text-shadow:
-    0 0 1px rgba(180, 140, 90, 0.25),
-    0.4px 0.3px 1px rgba(160, 120, 70, 0.18);
+/* Halftone tone: dots in the current text colour */
+.halftone {
+  background-image: radial-gradient(currentColor 1.1px, transparent 1.5px);
+  background-size: 7px 7px;
 }
-.ink-bleed-heavy {
-  text-shadow:
-    0 0 1.5px rgba(180, 140, 90, 0.35),
-    0.5px 0.4px 1.5px rgba(160, 120, 70, 0.25),
-    -0.3px 0.3px 1px rgba(170, 130, 80, 0.15);
+.halftone-fine {
+  background-image: radial-gradient(currentColor 0.8px, transparent 1.1px);
+  background-size: 4px 4px;
 }
 
-/* Gloss reflection — diagonal light band on cards */
-.gloss-surface {
-  position: relative;
-  overflow: hidden;
-}
-.gloss-surface::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    115deg,
-    transparent 0%, transparent 40%,
-    rgba(255,255,255,0.04) 42%,
-    rgba(255,255,255,0.08) 45%,
-    rgba(255,255,255,0.04) 48%,
-    transparent 50%, transparent 100%
+/* Overprinted stripes, e.g. a jersey band */
+.stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    currentColor 0 6px,
+    transparent 6px 12px
   );
-  mix-blend-mode: overlay;
-  pointer-events: none;
-  z-index: 10;
-  background-size: 200% 200%;
-  background-position: 100% 0%;
-  transition: background-position 0.6s ease;
-}
-.gloss-surface:hover::after {
-  background-position: 0% 100%;
 }
 
-/* Foil variant — gold tint for premium/special cards */
-.gloss-foil::after {
-  background: linear-gradient(
-    115deg,
-    transparent 35%,
-    rgba(255,255,255,0.06) 38%,
-    rgba(255,255,255,0.12) 42%,
-    rgba(233,212,71,0.08) 46%,
-    rgba(255,255,255,0.06) 50%,
-    transparent 52%
-  );
-  background-size: 200% 200%;
-  background-position: 100% 0%;
+/* Legacy texture classes from the old theme: now plain print */
+.ink-bleed { text-shadow: none; }
+.ink-bleed-heavy { text-shadow: 2px 2px 0 var(--color-pink); }
+.gloss-surface, .gloss-pulse, .aged-edge { position: relative; }
+
+/* ===== MOTION ===== */
+
+@keyframes wobble {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-4deg); }
+  75% { transform: rotate(4deg); }
 }
 
-/* Mobile gloss animation (no hover on touch) */
-@keyframes gloss-sweep {
-  0%, 100% { background-position: 100% 0%; }
-  50% { background-position: 0% 100%; }
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
 }
-@media (hover: none) {
-  .gloss-surface::after {
-    animation: gloss-sweep 5s ease-in-out infinite;
+
+@keyframes tumble {
+  0% { transform: translate(0, -30px) rotate(-200deg) scale(0.7); opacity: 0; }
+  60% { transform: translate(0, 4px) rotate(12deg) scale(1.05); opacity: 1; }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+}
+
+@keyframes shake {
+  0%, 100% { transform: rotate(0deg) translate(0, 0); }
+  20% { transform: rotate(-14deg) translate(-3px, 2px); }
+  40% { transform: rotate(10deg) translate(3px, -2px); }
+  60% { transform: rotate(-8deg) translate(-2px, -1px); }
+  80% { transform: rotate(6deg) translate(2px, 1px); }
+}
+
+@keyframes stamp {
+  0% { transform: scale(2.2) rotate(-8deg); opacity: 0; }
+  60% { transform: scale(0.94) rotate(-3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-3deg); opacity: 1; }
+}
+
+@keyframes run-in {
+  0% { transform: scale(0); }
+  70% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+
+@keyframes rise {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.animate-tumble { animation: tumble 0.55s cubic-bezier(0.2, 0.8, 0.3, 1.1) both; }
+.animate-shake { animation: shake 0.35s ease-in-out infinite; }
+.animate-stamp { animation: stamp 0.4s cubic-bezier(0.2, 0.8, 0.3, 1.2) both; }
+.animate-run-in { animation: run-in 0.35s ease-out both; }
+.animate-rise { animation: rise 0.35s ease-out both; }
+.animate-sheet-up { animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
-}
-
-/* Gloss pulse — CTA attention animation (always plays) */
-.gloss-pulse {
-  position: relative;
-  overflow: hidden;
-}
-.gloss-pulse::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    105deg,
-    transparent 35%,
-    rgba(255,255,255,0.08) 38%,
-    rgba(255,255,255,0.15) 42%,
-    rgba(255,255,255,0.08) 46%,
-    transparent 49%
-  );
-  background-size: 250% 250%;
-  background-position: 100% 0%;
-  pointer-events: none;
-  z-index: 1;
-  animation: gloss-sweep 3s ease-in-out infinite;
-}
-
-/* Edge wear — warm vignette on cards */
-.aged-edge {
-  position: relative;
-}
-.aged-edge::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse at 50% 50%,
-    transparent 50%,
-    rgba(0,0,0,0.12) 85%,
-    rgba(0,0,0,0.2) 100%
-  );
-  box-shadow:
-    inset 0 0 30px rgba(180,140,90,0.06),
-    inset 0 0 60px rgba(0,0,0,0.08);
-}
-
-/* Card stipple — secondary page-level grain */
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 9998;
-  pointer-events: none;
-  opacity: 0.05;
-  background-image:
-    radial-gradient(circle, #c8b89a 0.5px, transparent 0.5px),
-    radial-gradient(circle, #c8b89a 0.3px, transparent 0.3px);
-  background-size: 7px 7px, 5px 5px;
-  background-position: 0 0, 2.5px 2.5px;
-  mix-blend-mode: screen;
 }

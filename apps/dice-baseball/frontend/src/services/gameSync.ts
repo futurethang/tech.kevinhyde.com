@@ -179,7 +179,8 @@ export function watchGame(game: Game, userId: string): void {
 
   const current: Session = {
     gameId: game.id,
-    opponentId: userId === game.homeUserId ? game.visitorUserId : game.homeUserId,
+    // The computer has no presence to watch
+    opponentId: game.opponent === 'cpu' ? null : userId === game.homeUserId ? game.visitorUserId : game.homeUserId,
     lastVersion: -1,
     lastMoveNumber: Math.max(0, ...(game.recentPlays ?? []).map((play) => play.moveNumber)),
     ended: false,
@@ -191,6 +192,10 @@ export function watchGame(game: Game, userId: string): void {
   };
   session = current;
   applyGame(game);
+
+  // Against the computer this client makes every change itself, so there is
+  // nobody to listen for: no channel, heartbeat or polling
+  if (game.opponent === 'cpu') return;
 
   const client = getRealtime();
   if (client) {

@@ -1,9 +1,8 @@
 /**
- * ConfirmDialog - Reusable confirmation dialog component
- * v5 Topps design: ink-bleed title, token colors
+ * ConfirmDialog: a printed card over a halftone scrim.
  */
 
-import { Button, Card, CardContent } from './';
+import { Button, Card } from './';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -26,41 +25,31 @@ export function ConfirmDialog({
   confirmVariant = 'primary',
   onConfirm,
   onCancel,
-  disabled = false
+  disabled = false,
 }: ConfirmDialogProps) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <Card className="w-full max-w-md">
-        <CardContent>
-          <h3 className="text-lg font-display font-bold text-[var(--color-text-primary)] mb-3 ink-bleed">
-            {title}
-          </h3>
-
-          <p className="text-[var(--color-text-secondary)] mb-6 leading-relaxed">
-            {message}
-          </p>
-
-          <div className="flex gap-3">
-            <Button
-              variant="ghost"
-              className="flex-1"
-              onClick={onCancel}
-              disabled={disabled}
-            >
-              {cancelText}
-            </Button>
-            <Button
-              variant={confirmVariant}
-              className="flex-1"
-              onClick={onConfirm}
-              disabled={disabled}
-            >
-              {confirmText}
-            </Button>
-          </div>
-        </CardContent>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--color-paper)]/70"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-title"
+    >
+      <div className="absolute inset-0 halftone text-[var(--color-ink)]/25" onClick={onCancel} />
+      <Card className="relative w-full max-w-sm animate-pop" padding="lg" plate="var(--color-blue)">
+        <h3 id="confirm-title" className="font-varsity text-2xl normal-case mb-3" style={{ textTransform: 'none' }}>
+          {title}
+        </h3>
+        <p className="text-[var(--color-ink-soft)] mb-6">{message}</p>
+        <div className="flex gap-3 items-center">
+          <Button variant="ghost" className="flex-1" onClick={onCancel} disabled={disabled}>
+            {cancelText}
+          </Button>
+          <Button variant={confirmVariant} className="flex-1" onClick={onConfirm} disabled={disabled}>
+            {confirmText}
+          </Button>
+        </div>
       </Card>
     </div>
   );
