@@ -2,12 +2,70 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>This app has moved</title>
     <meta name="robots" content="noindex" />
-    <meta http-equiv="refresh" content="0; url=__TARGET__" />
+    <meta name="theme-color" content="#f4ecdd" />
+    <!-- No-JS fallback; the script below goes sooner and keeps Back working -->
+    <meta http-equiv="refresh" content="2; url=__TARGET__" />
     <link rel="canonical" href="__TARGET__" />
+    <style>
+      :root { color-scheme: light; }
+      html, body { margin: 0; height: 100%; }
+      body {
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        box-sizing: border-box;
+        background: #f4ecdd radial-gradient(rgba(30, 27, 24, 0.06) 0.8px, transparent 1px) 0 0 / 7px 7px;
+        color: #1e1b18;
+        font: 17px/1.45 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      main {
+        max-width: 22rem;
+        width: 100%;
+        background: #fbf7ee;
+        border: 2.5px solid #1e1b18;
+        box-shadow: 6px 6px 0 #ff48b0;
+        padding: 28px 24px 24px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 30px;
+        line-height: 1;
+        font-weight: 900;
+        letter-spacing: -0.01em;
+        text-shadow: 3px 3px 0 #ffe800;
+      }
+      p { margin: 0 0 20px; color: #4b423b; }
+      a.go {
+        display: block;
+        text-align: center;
+        padding: 14px 16px;
+        background: #ffe800;
+        border: 2.5px solid #1e1b18;
+        box-shadow: 4px 4px 0 #0078bf;
+        color: #1e1b18;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        text-decoration: none;
+      }
+      .bar { height: 5px; margin-top: 20px; background: #e7dbc4; overflow: hidden; }
+      .bar span { display: block; height: 100%; width: 100%; background: #1e1b18; transform-origin: left; animation: fill 0.9s linear both; }
+      @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+      @media (prefers-reduced-motion: reduce) { .bar span { animation: none; } }
+    </style>
   </head>
   <body>
-    <p>This app has moved to <a href="__TARGET__">__TARGET__</a>.</p>
+    <main>
+      <h1>We moved!</h1>
+      <p>This app has a new home. Taking you there now&hellip;</p>
+      <a class="go" href="__TARGET__">Go now</a>
+      <div class="bar" aria-hidden="true"><span></span></div>
+    </main>
+    <script>
+      setTimeout(function () { location.replace('__TARGET__'); }, 900);
+    </script>
   </body>
 </html>
