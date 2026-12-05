@@ -15,7 +15,7 @@ export function NotFound() {
           <Card className="max-w-sm w-full">
             <CardContent className="text-center">
               <p className="text-5xl mb-4">404</p>
-              <h2 className="text-lg font-bold text-white mb-2">
+              <h2 className="text-lg font-bold text-[var(--color-ink)] mb-2">
                 Page not found
               </h2>
               <p className="text-gray-400 mb-6">

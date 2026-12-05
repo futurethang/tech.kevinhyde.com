@@ -165,14 +165,10 @@ export function Players() {
     setSelectedPlayer(player);
   }
 
-  function handleAddToTeam(player: MLBPlayer) {
-    console.log('Add to team:', player.fullName);
-    setSelectedPlayer(null);
-  }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--color-surface-page)]">
-      <Header title="PLAYER DATABASE" showBack />
+    <div className="min-h-screen flex flex-col">
+      <Header title="Players" showBack backTo="/" />
 
       <PageContainer>
         {/* Search and Filters */}
@@ -366,7 +362,6 @@ export function Players() {
         player={selectedPlayer}
         isOpen={!!selectedPlayer}
         onClose={() => setSelectedPlayer(null)}
-        onAddToTeam={handleAddToTeam}
       />
     </div>
   );
