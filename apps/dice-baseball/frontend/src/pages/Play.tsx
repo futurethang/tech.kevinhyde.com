@@ -1,290 +1,266 @@
 /**
- * Play Page - Create or join a game
- * v5 Topps design: navy palette, gold accents
+ * Play: choose your team, then the computer (any club, or a surprise) or a
+ * friend (share a code, or type theirs).
  */
 
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, CardContent, Input, Select } from '../components/common';
-import { Header, PageContainer } from '../components/layout/Header';
-import { useTeamStore } from '../stores/teamStore';
+import toast from 'react-hot-toast';
+import { Button, ButtonLink } from '../components/common';
+import { Header } from '../components/layout/Header';
+import { ClubGrid } from '../components/riso/ClubGrid';
+import { useTeams } from '../hooks/useTeams';
 import * as api from '../services/api';
-import type { Game, GameTier } from '../types';
+import type { Club, Game } from '../types';
+
+const WAIT_FOR_FRIEND_MS = 5 * 60 * 1000;
 
 export function Play() {
   const navigate = useNavigate();
-  const { teams, setTeams } = useTeamStore();
+  const { readyTeams, loading } = useTeams();
+  const [teamId, setTeamId] = useState('');
+  const [busy, setBusy] = useState<'cpu' | 'create' | 'join' | null>(null);
+  const [showClubs, setShowClubs] = useState(false);
   const [joinCode, setJoinCode] = useState('');
-  const [selectedTeamId, setSelectedTeamId] = useState('');
-  const [selectedTier, setSelectedTier] = useState<GameTier>('arcade');
-  const [loading, setLoading] = useState(false);
-  const [showWaiting, setShowWaiting] = useState(false);
-  const [createdGame, setCreatedGame] = useState<Game | null>(null);
+  const [hosted, setHosted] = useState<Game | null>(null);
   const [error, setError] = useState('');
-  const pollingIntervalRef = useRef<number | null>(null);
-  const pollingTimeoutRef = useRef<number | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const completeTeams = teams.filter((t) => t.rosterComplete);
+  const selectedId = teamId || readyTeams[0]?.id || '';
 
-  useEffect(() => {
-    loadTeams();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
-      }
-      if (pollingTimeoutRef.current) {
-        clearTimeout(pollingTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (completeTeams.length > 0 && !selectedTeamId) {
-      setSelectedTeamId(completeTeams[0].id);
-    }
-  }, [completeTeams, selectedTeamId]);
-
-  async function loadTeams() {
-    try {
-      const { teams } = await api.getTeams();
-      setTeams(teams);
-    } catch (error) {
-      console.error('Failed to load teams:', error);
-    }
+  function stopWaiting() {
+    if (pollRef.current) clearInterval(pollRef.current);
+    if (stopRef.current) clearTimeout(stopRef.current);
+    pollRef.current = null;
+    stopRef.current = null;
   }
 
-  async function handleCreateGame() {
-    if (!selectedTeamId) {
-      setError('Please select a team');
-      return;
-    }
+  useEffect(() => stopWaiting, []);
 
-    setLoading(true);
+  function fail(err: unknown, fallback: string) {
+    setError((err as { message?: string })?.message || fallback);
+    setBusy(null);
+  }
+
+  async function playComputer(club?: Club) {
+    if (!selectedId) return;
+    setBusy('cpu');
     setError('');
-
     try {
-      const game = await api.createGame(selectedTeamId, selectedTier);
-      setCreatedGame(game);
-      setShowWaiting(true);
-      pollForOpponent(game.id);
-    } catch (err: unknown) {
-      const errorObj = err as { message?: string };
-      setError(errorObj.message || 'Failed to create game');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function pollForOpponent(gameId: string) {
-    if (pollingIntervalRef.current) {
-      clearInterval(pollingIntervalRef.current);
-    }
-    if (pollingTimeoutRef.current) {
-      clearTimeout(pollingTimeoutRef.current);
-    }
-
-    pollingIntervalRef.current = setInterval(async () => {
-      try {
-        const game = await api.getGameById(gameId);
-        if (game.status === 'active') {
-          if (pollingIntervalRef.current) {
-            clearInterval(pollingIntervalRef.current);
-            pollingIntervalRef.current = null;
-          }
-          navigate(`/game/${gameId}`);
-        }
-      } catch {
-        // Ignore errors during polling
-      }
-    }, 2000);
-
-    pollingTimeoutRef.current = setTimeout(() => {
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
-        pollingIntervalRef.current = null;
-      }
-      pollingTimeoutRef.current = null;
-    }, 5 * 60 * 1000);
-  }
-
-  async function handleJoinGame() {
-    if (!joinCode.trim()) {
-      setError('Please enter a join code');
-      return;
-    }
-
-    if (!selectedTeamId) {
-      setError('Please select a team');
-      return;
-    }
-
-    setLoading(true);
-    setError('');
-
-    try {
-      const game = await api.joinGame(joinCode.trim().toUpperCase(), selectedTeamId);
+      const game = await api.createCpuGame(selectedId, club?.id);
       navigate(`/game/${game.id}`);
-    } catch (err: unknown) {
-      const errorObj = err as { message?: string };
-      setError(errorObj.message || 'Failed to join game');
-    } finally {
-      setLoading(false);
+    } catch (err) {
+      fail(err, 'Could not start the game');
     }
   }
 
-  function copyJoinCode() {
-    if (createdGame?.joinCode) {
-      navigator.clipboard.writeText(createdGame.joinCode);
+  async function hostGame() {
+    if (!selectedId) return;
+    setBusy('create');
+    setError('');
+    try {
+      const game = await api.createGame(selectedId);
+      setHosted(game);
+      setBusy(null);
+      pollRef.current = setInterval(async () => {
+        try {
+          const latest = await api.getGameById(game.id);
+          if (latest.status === 'active') {
+            stopWaiting();
+            navigate(`/game/${game.id}`);
+          }
+        } catch {
+          // Keep waiting; the next poll may succeed
+        }
+      }, 2000);
+      stopRef.current = setTimeout(stopWaiting, WAIT_FOR_FRIEND_MS);
+    } catch (err) {
+      fail(err, 'Could not create the game');
     }
   }
 
-  if (showWaiting && createdGame) {
+  async function joinFriend() {
+    const code = joinCode.trim().toUpperCase();
+    if (!code || !selectedId) return;
+    setBusy('join');
+    setError('');
+    try {
+      const game = await api.joinGame(code, selectedId);
+      navigate(`/game/${game.id}`);
+    } catch (err) {
+      fail(err, 'Could not join that game');
+    }
+  }
+
+  if (hosted) {
     return (
-      <div className="min-h-screen flex flex-col bg-[var(--color-surface-page)]">
-        <Header title="WAITING FOR OPPONENT" showBack />
-        <PageContainer className="flex items-center justify-center">
-          <Card className="text-center">
-            <CardContent>
-              <p className="text-[var(--color-text-muted)] mb-4">Share this code with your opponent:</p>
-              <div className="bg-[var(--color-surface-scoreboard)] py-4 px-6 mb-4">
-                <span
-                  className="text-3xl font-mono font-bold text-[var(--color-topps-gold)] tracking-widest"
-                  data-testid="play-created-join-code"
-                >
-                  {createdGame.joinCode}
-                </span>
-              </div>
-              <div className="flex gap-3 justify-center mb-6">
-                <Button size="sm" variant="secondary" onClick={copyJoinCode}>
-                  Copy Code
-                </Button>
-              </div>
-              <div className="flex items-center justify-center gap-2 text-[var(--color-text-muted)]">
-                <div className="animate-spin h-5 w-5 border-2 border-[var(--color-text-dim)] border-t-[var(--color-topps-gold)]" />
-                <span>Waiting for opponent...</span>
-              </div>
-              <Button
-                variant="ghost"
-                className="mt-6"
-                onClick={() => {
-                  if (pollingIntervalRef.current) {
-                    clearInterval(pollingIntervalRef.current);
-                    pollingIntervalRef.current = null;
-                  }
-                  if (pollingTimeoutRef.current) {
-                    clearTimeout(pollingTimeoutRef.current);
-                    pollingTimeoutRef.current = null;
-                  }
-                  setShowWaiting(false);
-                  setCreatedGame(null);
-                }}
-              >
-                Cancel
-              </Button>
-            </CardContent>
-          </Card>
-        </PageContainer>
+      <div className="min-h-screen flex flex-col">
+        <Header title="Waiting for a friend" />
+        <main className="flex-1 max-w-xl w-full mx-auto px-4 py-10 text-center">
+          <p className="font-cond font-extrabold uppercase text-lg">Send them this code</p>
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(hosted.joinCode);
+              toast.success('Code copied');
+            }}
+            className="mt-4 inline-block plate press px-6 py-4"
+            style={{ '--plate': 'var(--color-pink)' } as CSSProperties}
+            aria-label={`Join code ${hosted.joinCode}. Tap to copy`}
+          >
+            <span className="font-varsity text-5xl tracking-[0.12em]" data-testid="play-created-join-code">
+              {hosted.joinCode}
+            </span>
+            <span className="block mt-1 font-cond font-bold uppercase text-sm text-[var(--color-ink-soft)]">Tap to copy</span>
+          </button>
+          <div className="mt-10 flex items-center justify-center gap-3 font-cond font-extrabold uppercase">
+            <span className="inline-block h-4 w-4 rounded-full bg-[var(--color-pink)] animate-ping" />
+            They join, you play. Visitors bat first.
+          </div>
+          <Button
+            variant="ghost"
+            className="mt-10"
+            onClick={() => {
+              stopWaiting();
+              setHosted(null);
+            }}
+          >
+            Cancel
+          </Button>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--color-surface-page)]">
-      <Header title="PLAY" showBack />
-
-      <PageContainer>
-        {completeTeams.length === 0 ? (
-          <div className="text-center py-12">
-            <div className="text-5xl mb-4">&#x26BE;</div>
-            <p className="text-[var(--color-text-muted)] mb-4">No complete teams!</p>
-            <p className="text-sm text-[var(--color-text-dim)] mb-6">
-              You need a team with a full roster to play.
-            </p>
-            <Button onClick={() => navigate('/teams')}>Build a Team</Button>
-          </div>
+    <div className="min-h-screen flex flex-col">
+      <Header title="Play ball" showBack backTo="/" />
+      <main className="flex-1 max-w-xl w-full mx-auto px-4 py-6">
+        {loading ? (
+          <div className="plate h-32 animate-pulse" />
+        ) : readyTeams.length === 0 ? (
+          <section className="plate p-5" style={{ '--plate': 'var(--color-yellow)' } as CSSProperties}>
+            <h2 className="font-varsity text-3xl" style={{ textTransform: 'none' }}>
+              You need a team
+            </h2>
+            <p className="mt-2 text-[var(--color-ink-soft)]">Grab a real club&rsquo;s lineup in one tap.</p>
+            <ButtonLink to="/start" variant="roll" size="lg" className="w-full mt-5">
+              Pick a club
+            </ButtonLink>
+          </section>
         ) : (
           <>
-            {/* Team Selection */}
-            <div className="mb-6">
-              <Select
-                label="Select Your Team"
-                options={completeTeams.map((t) => ({ value: t.id, label: t.name }))}
-                value={selectedTeamId}
-                onChange={(e) => setSelectedTeamId(e.target.value)}
-                data-testid="play-team-select"
-              />
-            </div>
-
-            {/* Tier Selection */}
-            <div className="mb-6">
-              <Select
-                label="Game Mode"
-                options={[
-                  { value: 'arcade', label: 'Arcade' },
-                  { value: 'teamBuilder', label: 'Team Builder' },
-                  { value: 'manager', label: 'Manager Mode' },
-                ]}
-                value={selectedTier}
-                onChange={(e) => setSelectedTier(e.target.value as GameTier)}
-                data-testid="play-tier-select"
-              />
-              <p className="text-xs text-[var(--color-text-dim)] mt-1">
-                {selectedTier === 'arcade' && 'Quick play with preset teams. No roster management needed.'}
-                {selectedTier === 'teamBuilder' && 'Build your own team with a $250M salary cap. Limited substitutions.'}
-                {selectedTier === 'manager' && 'Full control: 25-player roster, pitching changes, defensive subs, and wagers.'}
-              </p>
-            </div>
+            {/* Your team */}
+            <section>
+              <h2 className="text-sm tracking-[0.18em] text-[var(--color-ink-soft)] mb-2">Your team</h2>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Your team">
+                {readyTeams.map((team) => {
+                  const on = team.id === selectedId;
+                  return (
+                    <button
+                      key={team.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setTeamId(team.id)}
+                      className={`px-4 h-11 font-cond font-extrabold uppercase text-lg border-[2.5px] border-[var(--color-ink)] ${
+                        on ? 'bg-[var(--color-ink)] text-[var(--color-paper-light)] shadow-[3px_3px_0_var(--color-pink)]' : 'bg-[var(--color-paper-light)]'
+                      }`}
+                    >
+                      {team.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
 
             {error && (
-              <div className="mb-4 p-3 bg-[var(--color-card-red)]/10 border border-[var(--color-card-red)] text-[var(--color-card-red)] text-sm">
+              <p className="mt-6 p-3 border-[2.5px] border-[var(--color-ink)] bg-[var(--color-red)] font-bold" role="alert">
                 {error}
-              </div>
+              </p>
             )}
 
-            {/* Create Game */}
-            <Card className="mb-4">
-              <CardContent className="text-center py-6">
-                <div className="text-3xl mb-2">&#x1F517;</div>
-                <h3 className="text-lg font-semibold text-[var(--color-text-primary)] mb-2 font-display ink-bleed">CREATE GAME</h3>
-                <p className="text-sm text-[var(--color-text-muted)] mb-4">
-                  Get a code to share with a friend
-                </p>
-                <Button onClick={handleCreateGame} isLoading={loading} data-testid="play-create-game">
-                  Create Game
-                </Button>
-              </CardContent>
-            </Card>
+            {/* Versus the computer */}
+            <section className="mt-8 plate p-5" style={{ '--plate': 'var(--color-blue)' } as CSSProperties}>
+              <h2 className="font-varsity text-3xl" style={{ textTransform: 'none' }}>
+                vs. Computer
+              </h2>
+              <p className="mt-1 text-[var(--color-ink-soft)]">It plays a real club. Its at-bats roll themselves.</p>
+              <Button
+                variant="roll"
+                size="lg"
+                className="w-full mt-5"
+                onClick={() => playComputer()}
+                isLoading={busy === 'cpu' && !showClubs}
+                disabled={busy !== null}
+                data-testid="play-cpu-random"
+              >
+                Surprise me
+              </Button>
+              <button
+                type="button"
+                onClick={() => setShowClubs((v) => !v)}
+                aria-expanded={showClubs}
+                className="mt-4 w-full font-cond font-extrabold uppercase underline decoration-2 underline-offset-4 decoration-[var(--color-blue)]"
+              >
+                {showClubs ? 'Hide clubs' : 'Or pick the opponent'}
+              </button>
+              {showClubs && (
+                <div className="mt-5">
+                  <ClubGrid compact onPick={(club) => playComputer(club)} />
+                </div>
+              )}
+            </section>
 
-            {/* Join Game */}
-            <Card>
-              <CardContent className="text-center py-6">
-                <div className="text-3xl mb-2">&#x1F3AB;</div>
-                <h3 className="text-lg font-semibold text-[var(--color-text-primary)] mb-4 font-display ink-bleed">JOIN WITH CODE</h3>
-                <Input
-                  placeholder="Enter 6-character code"
+            {/* Versus a friend */}
+            <section className="mt-8 plate p-5" style={{ '--plate': 'var(--color-pink)' } as CSSProperties}>
+              <h2 className="font-varsity text-3xl" style={{ textTransform: 'none' }}>
+                vs. a Friend
+              </h2>
+              <p className="mt-1 text-[var(--color-ink-soft)]">Host and share a code, or type theirs.</p>
+              <Button
+                variant="primary"
+                className="w-full mt-5"
+                onClick={hostGame}
+                isLoading={busy === 'create'}
+                disabled={busy !== null}
+                data-testid="play-create-game"
+              >
+                Host a game
+              </Button>
+              <form
+                className="mt-5 flex gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void joinFriend();
+                }}
+              >
+                <input
                   value={joinCode}
-                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                  onChange={(event) => setJoinCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
                   maxLength={6}
+                  placeholder="CODE"
+                  aria-label="Friend's join code"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  className="min-w-0 flex-1 px-3 h-12 font-varsity text-2xl tracking-[0.15em] text-center bg-[var(--color-paper-light)] border-[2.5px] border-[var(--color-ink)] focus:outline-none focus:shadow-[4px_4px_0_var(--color-blue)] placeholder:text-[var(--color-ink-faint)]"
                   data-testid="play-join-code-input"
-                  className="text-center text-xl tracking-widest font-mono mb-4"
                 />
                 <Button
-                  onClick={handleJoinGame}
-                  isLoading={loading}
-                  disabled={!joinCode.trim()}
+                  type="submit"
+                  variant="secondary"
+                  isLoading={busy === 'join'}
+                  disabled={joinCode.length !== 6 || busy !== null}
                   data-testid="play-join-game"
                 >
-                  Join Game
+                  Join
                 </Button>
-              </CardContent>
-            </Card>
+              </form>
+            </section>
           </>
         )}
-      </PageContainer>
+      </main>
     </div>
   );
 }

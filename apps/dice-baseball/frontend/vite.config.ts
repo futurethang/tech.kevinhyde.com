@@ -10,11 +10,11 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', '*.svg', '*.png'],
       manifest: {
-        name: 'Dice Baseball V2',
+        name: 'Dice Baseball',
         short_name: 'Dice Baseball',
-        description: 'Stats-driven multiplayer baseball game with real MLB players',
-        theme_color: '#1a1a2e',
-        background_color: '#1a1a2e',
+        description: 'Roll real MLB lineups against friends or the computer',
+        theme_color: '#f4ecdd',
+        background_color: '#f4ecdd',
         display: 'standalone',
         orientation: 'portrait',
         scope: '/',
@@ -33,7 +33,7 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         // The API shares the origin; never answer it with the app shell
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [

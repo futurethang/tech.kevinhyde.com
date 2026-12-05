@@ -1,12 +1,11 @@
 /**
- * Auth Page - Login and Registration
- * v5 Topps design: navy palette, gold accents
+ * Auth: sign in or create an account.
  */
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Card, CardContent, Input, Button } from '../components/common';
-import { Header, PageContainer } from '../components/layout/Header';
+import { Input, Button } from '../components/common';
+import { Die } from '../components/riso';
 import { useAuthStore } from '../stores/authStore';
 import { register, login } from '../services/api';
 
@@ -71,118 +70,101 @@ export function Auth() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--color-surface-page)]">
-      <Header title="Dice Baseball" />
-
-      <PageContainer>
-        <div className="max-w-md mx-auto w-full">
-          {/* Logo */}
-          <div className="text-center mb-8">
-            <div className="text-6xl mb-4">&#x26BE;</div>
-            <h2
-              className="text-2xl font-bold ink-bleed-heavy"
-              style={{
-                fontFamily: 'var(--font-script)',
-                color: 'var(--color-topps-gold)',
-              }}
-            >
-              {mode === 'login' ? 'Welcome Back' : 'Create Account'}
-            </h2>
+    <div className="min-h-screen flex flex-col">
+      <main className="flex-1 max-w-md w-full mx-auto px-5 py-10">
+        <div className="relative">
+          <div className="absolute -right-4 -top-2 w-36 h-36 rounded-full halftone text-[var(--color-pink)] opacity-70" aria-hidden />
+          <div className="relative flex gap-3 mb-3" aria-hidden>
+            <div className="rotate-[-10deg]">
+              <Die value={5} size={44} />
+            </div>
+            <div className="rotate-[8deg] mt-2">
+              <Die value={2} size={44} fill="var(--color-paper-light)" plate="var(--color-blue)" />
+            </div>
           </div>
-
-          <Card>
-            <CardContent>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-[var(--color-text-muted)] mb-1">
-                    Email
-                  </label>
-                  <Input
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    placeholder="player@example.com"
-                    required
-                  />
-                </div>
-
-                {mode === 'register' && (
-                  <div>
-                    <label className="block text-sm font-medium text-[var(--color-text-muted)] mb-1">
-                      Username
-                    </label>
-                    <Input
-                      type="text"
-                      value={formData.username}
-                      onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                      placeholder="BabeRuth27"
-                      required
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-sm font-medium text-[var(--color-text-muted)] mb-1">
-                    Password
-                  </label>
-                  <Input
-                    type="password"
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    placeholder="••••••••"
-                    required
-                  />
-                </div>
-
-                {error && (
-                  <div className="bg-[var(--color-card-red)]/10 border border-[var(--color-card-red)]/50 text-[var(--color-card-red)] p-3 text-sm">
-                    {error}
-                  </div>
-                )}
-
-                <Button
-                  type="submit"
-                  variant="primary"
-                  className="w-full"
-                  disabled={loading}
-                >
-                  {loading ? 'Loading...' : mode === 'login' ? 'Sign In' : 'Create Account'}
-                </Button>
-              </form>
-
-              <div className="mt-4 text-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode(mode === 'login' ? 'register' : 'login');
-                    setError(null);
-                  }}
-                  className="text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors"
-                >
-                  {mode === 'login'
-                    ? "Don't have an account? Sign up"
-                    : "Already have an account? Sign in"}
-                </button>
-              </div>
-
-              {/* Development Quick Login */}
-              {import.meta.env.DEV && (
-                <div className="mt-6 pt-6 border-t border-[var(--color-text-dim)]">
-                  <button
-                    type="button"
-                    onClick={handleQuickLogin}
-                    data-testid="auth-quick-login"
-                    className="w-full py-2 px-4 bg-[var(--color-stadium-green)]/20 text-[var(--color-stadium-green)] border border-[var(--color-stadium-green)]/50 hover:bg-[var(--color-stadium-green)]/30 transition-colors text-sm font-medium"
-                    disabled={loading}
-                  >
-                    Quick Dev Login (Creates Test Account)
-                  </button>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <h1 className="relative font-varsity text-6xl leading-[0.88] misprint" style={{ textTransform: 'none' }}>
+            Dice
+            <br />
+            Baseball
+          </h1>
         </div>
-      </PageContainer>
+
+        <div className="mt-8 flex border-[2.5px] border-[var(--color-ink)]" role="tablist" aria-label="Account">
+          {(['login', 'register'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={mode === tab}
+              onClick={() => {
+                setMode(tab);
+                setError(null);
+              }}
+              className={`flex-1 h-12 font-cond font-extrabold uppercase text-lg ${
+                mode === tab ? 'bg-[var(--color-ink)] text-[var(--color-paper-light)]' : 'bg-[var(--color-paper-light)]'
+              }`}
+            >
+              {tab === 'login' ? 'Sign in' : 'New player'}
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-6 grid gap-4">
+          <Input
+            label="Email"
+            type="email"
+            autoComplete="email"
+            value={formData.email}
+            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+            placeholder="you@example.com"
+            required
+          />
+          {mode === 'register' && (
+            <Input
+              label="Username"
+              type="text"
+              autoComplete="username"
+              value={formData.username}
+              onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+              placeholder="BabeRuth27"
+              hint="3–20 letters, numbers or _"
+              pattern="[A-Za-z0-9_]{3,20}"
+              required
+            />
+          )}
+          <Input
+            label="Password"
+            type="password"
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            value={formData.password}
+            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+            placeholder="••••••••"
+            required
+          />
+
+          {error && (
+            <p className="p-3 border-[2.5px] border-[var(--color-ink)] bg-[var(--color-red)] font-bold" role="alert">
+              {error}
+            </p>
+          )}
+
+          <Button type="submit" variant="roll" size="lg" className="w-full mt-2" isLoading={loading}>
+            {mode === 'login' ? 'Sign in' : 'Create account'}
+          </Button>
+        </form>
+
+        {import.meta.env.DEV && (
+          <button
+            type="button"
+            onClick={handleQuickLogin}
+            data-testid="auth-quick-login"
+            className="mt-8 w-full font-cond font-extrabold uppercase underline decoration-2 underline-offset-4 decoration-[var(--color-green)]"
+            disabled={loading}
+          >
+            Quick dev login (creates a test account)
+          </button>
+        )}
+      </main>
     </div>
   );
 }

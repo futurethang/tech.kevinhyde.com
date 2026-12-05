@@ -137,6 +137,12 @@ function toGame(row: GameRow): Game {
 }
 
 /** Query columns kept alongside the full JSON snapshot in game_data. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function uuidOrNull(id: string | null | undefined): string | null {
+  return id && UUID.test(id) ? id : null;
+}
+
 function toColumns(game: Game) {
   // Presence and version live in their own columns, not in the snapshot
   const { version: _version, homeLastSeenAt: _home, visitorLastSeenAt: _visitor, ...snapshot } = game;
@@ -149,11 +155,12 @@ function toColumns(game: Game) {
     tier: game.tier,
     home_user_id: game.homeUserId,
     home_team_id: game.homeTeamId,
-    visitor_user_id: game.visitorUserId,
-    visitor_team_id: game.visitorTeamId,
+    // The computer opponent has no user or team row; it lives in game_data
+    visitor_user_id: uuidOrNull(game.visitorUserId),
+    visitor_team_id: uuidOrNull(game.visitorTeamId),
     game_state: game.state ?? {},
     game_data: snapshot,
-    winner_id: game.winnerId ?? null,
+    winner_id: uuidOrNull(game.winnerId),
     final_score_visitor: finished ? game.state?.scores[0] ?? null : null,
     final_score_home: finished ? game.state?.scores[1] ?? null : null,
     started_at: game.startedAt ?? null,

@@ -1,322 +1,213 @@
 /**
- * PlayerDetailModal - Detailed player view with stats and comparison
+ * PlayerDetailModal: a player's season as a printed stat card, with an
+ * optional side-by-side comparison against another player at the position.
  */
 
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MLBPlayer } from '../../types';
-import { Card, CardContent, Button } from './index';
+import { Sheet } from '../riso/Sheet';
+import { Button } from './Button';
 import * as api from '../../services/api';
-import { getTeamByAbbreviation } from '../../constants/mlb';
 
 interface PlayerDetailModalProps {
   player: MLBPlayer | null;
   isOpen: boolean;
   onClose: () => void;
-  onAddToTeam?: (player: MLBPlayer) => void;
 }
 
-interface ComparisonPlayer {
-  player: MLBPlayer | null;
-  loading: boolean;
+const PITCHER_POSITIONS = ['SP', 'RP', 'P'];
+
+function rate(value: number | undefined, digits: number): string {
+  return (value ?? 0).toFixed(digits).replace(/^0(?=\.)/, '');
 }
 
-export function PlayerDetailModal({ player, isOpen, onClose, onAddToTeam }: PlayerDetailModalProps) {
-  const [comparePlayer, setComparePlayer] = useState<ComparisonPlayer>({ player: null, loading: false });
-  const [showComparison, setShowComparison] = useState(false);
-  const [searchResults, setSearchResults] = useState<MLBPlayer[]>([]);
-  const [searchLoading, setSearchLoading] = useState(false);
+export function PlayerDetailModal({ player, isOpen, onClose }: PlayerDetailModalProps) {
+  const [comparing, setComparing] = useState(false);
+  const [other, setOther] = useState<MLBPlayer | null>(null);
+  const [results, setResults] = useState<MLBPlayer[]>([]);
+  const [searching, setSearching] = useState(false);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!isOpen) {
-      setShowComparison(false);
-      setComparePlayer({ player: null, loading: false });
-      setSearchResults([]);
+      setComparing(false);
+      setOther(null);
+      setResults([]);
     }
   }, [isOpen]);
 
-  const isPitcher = player?.primaryPosition === 'SP' || player?.primaryPosition === 'RP';
-  const compareIsPitcher = comparePlayer.player?.primaryPosition === 'SP' || comparePlayer.player?.primaryPosition === 'RP';
-
-  async function searchPlayersForComparison(search: string) {
-    if (search.length < 2) {
-      setSearchResults([]);
-      return;
-    }
-
-    setSearchLoading(true);
-    try {
-      const result = await api.getPlayers({
-        search,
-        position: player?.primaryPosition, // Same position only
-        limit: 10,
-      });
-      setSearchResults(result.players?.filter(p => p.mlbId !== player?.mlbId) || []);
-    } catch (error) {
-      console.error('Failed to search players:', error);
-      setSearchResults([]);
-    } finally {
-      setSearchLoading(false);
-    }
-  }
-
-  async function loadComparePlayer(mlbId: number) {
-    setComparePlayer({ player: null, loading: true });
-    try {
-      const playerData = await api.getPlayerById(mlbId);
-      setComparePlayer({ player: playerData, loading: false });
-      setShowComparison(true);
-    } catch (error) {
-      console.error('Failed to load comparison player:', error);
-      setComparePlayer({ player: null, loading: false });
-    }
-  }
+  useEffect(() => () => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+  }, []);
 
   if (!isOpen || !player) return null;
+  const subject = player;
 
-  const team = getTeamByAbbreviation(player.currentTeam);
+  function search(text: string) {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    if (text.trim().length < 2) {
+      setResults([]);
+      return;
+    }
+    searchTimer.current = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const { players } = await api.getPlayers({ search: text.trim(), position: subject.primaryPosition, limit: 10 });
+        setResults(players.filter((p) => p.mlbId !== subject.mlbId));
+      } catch {
+        setResults([]);
+      } finally {
+        setSearching(false);
+      }
+    }, 250);
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <div className="w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-        <Card padding="none">
-          <div className="p-6 border-b border-gray-700">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                {player.photoUrl ? (
-                  <img 
-                    src={player.photoUrl} 
-                    alt={player.fullName}
-                    className="w-20 h-20 rounded-lg object-cover"
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                      const nextEl = e.currentTarget.nextElementSibling as HTMLElement | null;
-                      if (nextEl) nextEl.style.display = 'flex';
-                    }}
-                  />
-                ) : null}
-                <div className="w-20 h-20 rounded-lg bg-gray-700 flex items-center justify-center text-3xl shrink-0" style={{ display: player.photoUrl ? 'none' : 'flex' }}>
-                  ⚾
-                </div>
-                
-                <div>
-                  <h2 className="text-2xl font-bold text-white">{player.fullName}</h2>
-                  <p className="text-gray-400">
-                    {player.primaryPosition} • {team ? `${team.city} ${team.name}` : player.currentTeam} • {player.seasonYear || '2025'}
-                  </p>
-                </div>
-              </div>
-              
-              <div className="flex items-center gap-2">
-                {!showComparison && (
-                  <Button 
-                    variant="secondary" 
-                    onClick={() => setShowComparison(true)}
-                    className="hidden sm:inline-flex"
-                  >
-                    Compare
-                  </Button>
-                )}
-                {onAddToTeam && (
-                  <Button 
-                    onClick={() => onAddToTeam(player)}
-                    className="hidden sm:inline-flex"
-                  >
-                    Add to Team
-                  </Button>
-                )}
-                <Button variant="secondary" onClick={onClose}>
-                  Close
-                </Button>
-              </div>
-            </div>
+    <Sheet
+      open={isOpen}
+      onClose={onClose}
+      labelledBy="player-title"
+      title={
+        <div className="flex items-center gap-3 min-w-0">
+          {subject.photoUrl && (
+            <img
+              src={subject.photoUrl}
+              alt=""
+              className="w-14 h-14 object-cover border-[2.5px] border-[var(--color-ink)] bg-[var(--color-paper-dark)] shrink-0"
+              onError={(event) => {
+                event.currentTarget.style.display = 'none';
+              }}
+            />
+          )}
+          <div className="min-w-0">
+            <p className="font-cond font-bold uppercase text-sm tracking-wide text-[var(--color-ink-soft)] truncate">
+              {subject.primaryPosition} · {subject.currentTeam ?? 'Free agent'}
+            </p>
+            <h2 id="player-title" className="font-varsity text-2xl leading-none truncate" style={{ textTransform: 'none' }}>
+              {subject.fullName}
+            </h2>
           </div>
-          
-          <CardContent className="p-6">
-            <div className="space-y-6">
-              {/* Comparison Search */}
-              {showComparison && !comparePlayer.player && (
-                <div className="border-b border-gray-700 pb-6">
-                  <h3 className="text-lg font-semibold text-white mb-3">Compare with another {player.primaryPosition}</h3>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      placeholder={`Search for ${player.primaryPosition} players...`}
-                      className="w-full px-4 py-3 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-green-500"
-                      onChange={(e) => searchPlayersForComparison(e.target.value)}
-                    />
-                    {searchLoading && (
-                      <div className="absolute right-3 top-3.5">
-                        <div className="animate-spin w-5 h-5 border-2 border-green-500 border-t-transparent rounded-full" />
-                      </div>
-                    )}
-                  </div>
-                  
-                  {searchResults.length > 0 && (
-                    <div className="mt-2 space-y-1 max-h-48 overflow-y-auto">
-                      {searchResults.map(p => (
-                        <button
-                          key={p.mlbId}
-                          onClick={() => loadComparePlayer(p.mlbId)}
-                          className="w-full text-left px-3 py-2 hover:bg-gray-700 rounded text-white transition-colors"
-                        >
-                          <div className="font-medium">{p.fullName}</div>
-                          <div className="text-sm text-gray-400">{p.currentTeam}</div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Stats Display */}
-              <div className={`grid gap-6 ${showComparison && comparePlayer.player ? 'lg:grid-cols-2' : 'grid-cols-1'}`}>
-                {/* Primary Player Stats */}
-                <div>
-                  {showComparison && <h3 className="text-lg font-semibold text-white mb-4">{player.fullName}</h3>}
-                  {isPitcher ? (
-                    <PitchingStatsDisplay player={player} />
-                  ) : (
-                    <BattingStatsDisplay player={player} />
-                  )}
-                </div>
-
-                {/* Comparison Player Stats */}
-                {showComparison && comparePlayer.loading && (
-                  <div className="flex items-center justify-center h-64">
-                    <div className="animate-spin w-8 h-8 border-2 border-green-500 border-t-transparent rounded-full" />
-                  </div>
-                )}
-
-                {showComparison && comparePlayer.player && (
-                  <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-lg font-semibold text-white">{comparePlayer.player.fullName}</h3>
-                      <Button 
-                        variant="ghost" 
-                        size="sm"
-                        onClick={() => setComparePlayer({ player: null, loading: false })}
-                      >
-                        Remove
-                      </Button>
-                    </div>
-                    {compareIsPitcher ? (
-                      <PitchingStatsDisplay player={comparePlayer.player} />
-                    ) : (
-                      <BattingStatsDisplay player={comparePlayer.player} />
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Mobile Action Buttons */}
-              <div className="flex gap-3 sm:hidden">
-                {!showComparison && (
-                  <Button 
-                    variant="secondary" 
-                    onClick={() => setShowComparison(true)}
-                    className="flex-1"
+        </div>
+      }
+      footer={
+        !comparing && (
+          <Button variant="secondary" className="w-full" onClick={() => setComparing(true)}>
+            Compare with another {subject.primaryPosition}
+          </Button>
+        )
+      }
+    >
+      {comparing && !other && (
+        <div className="mb-6">
+          <input
+            autoFocus
+            type="search"
+            placeholder={`Search ${subject.primaryPosition}s by name`}
+            aria-label="Search players to compare"
+            onChange={(event) => search(event.target.value)}
+            className="w-full px-4 py-3 bg-[var(--color-paper-light)] border-[2.5px] border-[var(--color-ink)] focus:outline-none focus:shadow-[4px_4px_0_var(--color-blue)]"
+          />
+          {searching && <p className="mt-2 font-cond font-bold uppercase text-sm">Searching…</p>}
+          {results.length > 0 && (
+            <ul className="mt-2 border-[2.5px] border-[var(--color-ink)] divide-y-2 divide-[var(--color-ink)]">
+              {results.map((p) => (
+                <li key={p.mlbId}>
+                  <button
+                    type="button"
+                    onClick={() => setOther(p)}
+                    className="w-full text-left px-3 py-2 bg-[var(--color-paper-light)] hover:bg-[var(--color-yellow)]"
                   >
-                    Compare
-                  </Button>
-                )}
-                {onAddToTeam && (
-                  <Button 
-                    onClick={() => onAddToTeam(player)}
-                    className="flex-1"
-                  >
-                    Add to Team
-                  </Button>
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+                    <span className="block font-semibold">{p.fullName}</span>
+                    <span className="block text-sm text-[var(--color-ink-soft)]">{p.currentTeam}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <div className={`grid gap-6 ${other ? 'grid-cols-2' : ''}`}>
+        <PlayerStats player={subject} heading={other ? subject.fullName : undefined} />
+        {other && (
+          <div>
+            <PlayerStats player={other} heading={other.fullName} />
+            <Button variant="ghost" size="sm" className="mt-3" onClick={() => setOther(null)}>
+              Remove
+            </Button>
+          </div>
+        )}
       </div>
-    </div>
+    </Sheet>
   );
 }
 
-function BattingStatsDisplay({ player }: { player: MLBPlayer }) {
-  const stats = player.battingStats;
-  if (!stats) return <div className="text-gray-400">No batting stats available</div>;
+function PlayerStats({ player, heading }: { player: MLBPlayer; heading?: string }) {
+  const pitcher = PITCHER_POSITIONS.includes(player.primaryPosition);
+  const compact = Boolean(heading);
+
+  let headline: [string, string][];
+  let detail: [string, string][];
+
+  if (pitcher) {
+    const s = player.pitchingStats;
+    if (!s) return <p className="text-[var(--color-ink-soft)]">No pitching stats this season.</p>;
+    const ip = s.inningsPitched || 0;
+    const per9 = (n: number) => (ip > 0 ? ((n * 9) / ip).toFixed(1) : '0.0');
+    headline = [
+      ['ERA', s.era.toFixed(2)],
+      ['WHIP', s.whip.toFixed(2)],
+      ['W-L', `${s.wins}-${s.losses}`],
+    ];
+    detail = [
+      ['K/9', s.kPer9 ? s.kPer9.toFixed(1) : per9(s.strikeouts)],
+      ['BB/9', s.bbPer9 ? s.bbPer9.toFixed(1) : per9(s.walks)],
+      ['IP', ip.toFixed(1)],
+      ['Starts', String(s.gamesStarted)],
+      ['K', String(s.strikeouts)],
+      ['HR', String(s.homeRuns)],
+    ];
+  } else {
+    const s = player.battingStats;
+    if (!s) return <p className="text-[var(--color-ink-soft)]">No batting stats this season.</p>;
+    headline = [
+      ['AVG', rate(s.avg, 3)],
+      ['OPS', rate(s.ops, 3)],
+      ['HR', String(s.homeRuns)],
+    ];
+    detail = [
+      ['OBP', rate(s.obp, 3)],
+      ['SLG', rate(s.slg, 3)],
+      ['RBI', String(s.rbi)],
+      ['H', String(s.hits)],
+      ['BB', String(s.walks)],
+      ['SB', String(s.stolenBases)],
+    ];
+  }
 
   return (
-    <div className="space-y-4">
-      {/* Primary Stats */}
-      <div>
-        <h4 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">Primary Stats</h4>
-        <div className="grid grid-cols-3 gap-4">
-          <StatItem label="AVG" value={stats.avg.toFixed(3).substring(1)} />
-          <StatItem label="OBP" value={stats.obp.toFixed(3).substring(1)} />
-          <StatItem label="SLG" value={stats.slg.toFixed(3).substring(1)} />
-          <StatItem label="OPS" value={stats.ops.toFixed(3)} />
-          <StatItem label="HR" value={stats.homeRuns.toString()} />
-          <StatItem label="RBI" value={stats.rbi.toString()} />
-        </div>
+    <div>
+      {heading && <h3 className="font-cond font-extrabold uppercase text-lg mb-2 truncate">{heading}</h3>}
+      <div className={`grid ${compact ? 'grid-cols-1' : 'grid-cols-3'} gap-2`}>
+        {headline.map(([label, value], i) => (
+          <div
+            key={label}
+            className="border-[2.5px] border-[var(--color-ink)] p-2 text-center"
+            style={{ background: ['var(--color-yellow)', 'var(--color-pink)', 'var(--color-paper-light)'][i] }}
+          >
+            <div className={`font-varsity tabular ${compact ? 'text-xl' : 'text-[24px]'} leading-tight`}>{value}</div>
+            <div className="font-cond font-extrabold uppercase text-xs tracking-wide">{label}</div>
+          </div>
+        ))}
       </div>
-
-      {/* Counting Stats */}
-      <div>
-        <h4 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">Counting Stats</h4>
-        <div className="grid grid-cols-3 gap-4">
-          <StatItem label="Games" value={stats.gamesPlayed.toString()} />
-          <StatItem label="At Bats" value={stats.atBats.toString()} />
-          <StatItem label="Runs" value={stats.runs.toString()} />
-          <StatItem label="Hits" value={stats.hits.toString()} />
-          <StatItem label="Doubles" value={stats.doubles.toString()} />
-          <StatItem label="Triples" value={stats.triples.toString()} />
-          <StatItem label="Walks" value={stats.walks.toString()} />
-          <StatItem label="Strikeouts" value={stats.strikeouts.toString()} />
-          <StatItem label="Stolen Bases" value={stats.stolenBases.toString()} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PitchingStatsDisplay({ player }: { player: MLBPlayer }) {
-  const stats = player.pitchingStats;
-  if (!stats) return <div className="text-gray-400">No pitching stats available</div>;
-
-  return (
-    <div className="space-y-4">
-      {/* Primary Stats */}
-      <div>
-        <h4 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">Primary Stats</h4>
-        <div className="grid grid-cols-3 gap-4">
-          <StatItem label="ERA" value={stats.era.toFixed(2)} />
-          <StatItem label="WHIP" value={stats.whip.toFixed(2)} />
-          <StatItem label="K/9" value={stats.kPer9.toFixed(1)} />
-          <StatItem label="BB/9" value={stats.bbPer9.toFixed(1)} />
-          <StatItem label="HR/9" value={stats.hrPer9.toFixed(1)} />
-          <StatItem label="W-L" value={`${stats.wins}-${stats.losses}`} />
-        </div>
-      </div>
-
-      {/* Counting Stats */}
-      <div>
-        <h4 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">Counting Stats</h4>
-        <div className="grid grid-cols-3 gap-4">
-          <StatItem label="Games" value={stats.gamesPlayed.toString()} />
-          <StatItem label="Starts" value={stats.gamesStarted.toString()} />
-          <StatItem label="Innings" value={stats.inningsPitched.toFixed(1)} />
-          <StatItem label="Hits" value={stats.hits.toString()} />
-          <StatItem label="Runs" value={stats.runs.toString()} />
-          <StatItem label="Earned Runs" value={stats.earnedRuns.toString()} />
-          <StatItem label="Home Runs" value={stats.homeRuns.toString()} />
-          <StatItem label="Walks" value={stats.walks.toString()} />
-          <StatItem label="Strikeouts" value={stats.strikeouts.toString()} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function StatItem({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="text-center">
-      <div className="text-2xl font-mono font-bold text-white">{value}</div>
-      <div className="text-xs text-gray-400 uppercase tracking-wide">{label}</div>
+      <dl className={`mt-3 grid ${compact ? 'grid-cols-2' : 'grid-cols-3'} gap-x-4 gap-y-2`}>
+        {detail.map(([label, value]) => (
+          <div key={label} className="flex items-baseline justify-between border-b-2 border-dashed border-[var(--color-ink)]/30 pb-1">
+            <dt className="font-cond font-bold uppercase text-sm text-[var(--color-ink-soft)]">{label}</dt>
+            <dd className="font-cond font-extrabold text-lg tabular">{value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

@@ -198,6 +198,8 @@ export interface GameState {
   scores: [number, number]; // [visitor, home]
   bases: [boolean, boolean, boolean]; // [1st, 2nd, 3rd]
   currentBatterIndex: number;
+  /** Where each lineup is up to: [visitor, home] */
+  lineupIndex?: [number, number];
   isGameOver?: boolean;
   winner?: string;
   inningScores?: Array<[number, number]>; // per-inning [visitor, home] runs
@@ -226,6 +228,33 @@ export interface Game {
   recentPlays?: PlayRecord[];
   /** Bumped by the server on every change. */
   version?: number;
+  /** 'cpu' when the visitor is the computer; you roll for both sides */
+  opponent?: 'human' | 'cpu';
+}
+
+/** The computer's user id in games against the CPU. */
+export const CPU_USER_ID = 'cpu';
+
+// ============================================
+// CLUBS (real MLB teams as ready-made lineups)
+// ============================================
+
+export interface Club {
+  id: string;
+  name: string;
+  nickname: string;
+  league: 'AL' | 'NL';
+  division: 'East' | 'Central' | 'West';
+  colors: [string, string];
+}
+
+export interface LineupEntry {
+  position: Position;
+  battingOrder: number | null;
+  mlbPlayerId: number;
+  name: string;
+  primaryPosition: string;
+  line: string;
 }
 
 export type PlayRecord = RollResultEvent & { moveNumber: number };

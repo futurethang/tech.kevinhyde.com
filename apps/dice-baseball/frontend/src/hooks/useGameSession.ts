@@ -163,11 +163,22 @@ export function useGameSession(gameId: string | undefined) {
     void gameSync.rollDice(gameId);
   }
 
+  const isCpuGame = currentGame?.opponent === 'cpu';
+  // The computer bats as the visitor, in the top of each inning
+  const isCpuTurn = isCpuGame && currentGame?.status === 'active' && !!gameState?.isTopOfInning && !gameEnded;
+
+  /** Roll the computer's at-bat. Only valid in games against the CPU. */
+  function rollForCpu() {
+    if (!gameId) return;
+    const { isRolling } = useGameStore.getState();
+    if (!isCpuTurn || isRolling || isResultHold) return;
+    setRolling(true);
+    void gameSync.rollDice(gameId);
+  }
+
   function handleForfeit() {
     if (!gameId) return;
-    if (confirm('Are you sure you want to forfeit?')) {
-      void gameSync.forfeitGame(gameId);
-    }
+    void gameSync.forfeitGame(gameId);
   }
 
   return {
@@ -176,7 +187,10 @@ export function useGameSession(gameId: string | undefined) {
     gameEnded,
     winner,
     isResultHold,
+    isCpuGame,
+    isCpuTurn,
     handleRoll,
+    rollForCpu,
     handleForfeit,
   };
 }

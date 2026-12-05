@@ -25,7 +25,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1.5"
+            className="block font-cond font-bold uppercase tracking-wide text-sm text-[var(--color-ink)] mb-1.5"
           >
             {label}
           </label>
@@ -35,12 +35,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           id={inputId}
           className={`
             w-full px-4 py-3 min-h-[48px]
-            bg-[var(--color-surface-card)] border
+            bg-[var(--color-paper-light)] border-[2.5px]
             text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)]
             transition-colors duration-200
-            focus:outline-none focus:ring-2 focus:ring-[var(--color-topps-gold)] focus:border-transparent
+            focus:outline-none focus:shadow-[4px_4px_0_var(--color-blue)]
             disabled:opacity-50 disabled:cursor-not-allowed
-            ${error ? 'border-[var(--color-card-red)]' : 'border-[var(--color-text-dim)] hover:border-[var(--color-text-muted)]'}
+            ${error ? 'border-[var(--color-card-red)]' : 'border-[var(--color-ink)]'}
             ${className}
           `}
           {...props}
@@ -78,7 +78,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         {label && (
           <label
             htmlFor={selectId}
-            className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1.5"
+            className="block font-cond font-bold uppercase tracking-wide text-sm text-[var(--color-ink)] mb-1.5"
           >
             {label}
           </label>
@@ -88,13 +88,13 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           id={selectId}
           className={`
             w-full px-4 py-3 min-h-[48px]
-            bg-[var(--color-surface-card)] border
+            bg-[var(--color-paper-light)] border-[2.5px]
             text-[var(--color-text-primary)]
             transition-colors duration-200
-            focus:outline-none focus:ring-2 focus:ring-[var(--color-topps-gold)] focus:border-transparent
+            focus:outline-none focus:shadow-[4px_4px_0_var(--color-blue)]
             disabled:opacity-50 disabled:cursor-not-allowed
             appearance-none cursor-pointer
-            ${error ? 'border-[var(--color-card-red)]' : 'border-[var(--color-text-dim)] hover:border-[var(--color-text-muted)]'}
+            ${error ? 'border-[var(--color-card-red)]' : 'border-[var(--color-ink)]'}
             ${className}
           `}
           style={{
@@ -153,11 +153,11 @@ export function SearchInput({ onClear, value, className = '', ...props }: Search
         value={value}
         className={`
           w-full pl-10 pr-10 py-3 min-h-[48px]
-          bg-[var(--color-surface-card)] border border-[var(--color-text-dim)]
+          bg-[var(--color-paper-light)] border-[2.5px] border-[var(--color-ink)]
           text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)]
           transition-colors duration-200
-          hover:border-[var(--color-text-muted)]
-          focus:outline-none focus:ring-2 focus:ring-[var(--color-topps-gold)] focus:border-transparent
+          
+          focus:outline-none focus:shadow-[4px_4px_0_var(--color-blue)]
           ${className}
         `}
         {...props}

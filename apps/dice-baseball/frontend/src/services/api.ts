@@ -2,7 +2,7 @@
  * API Service - REST API client for Dice Baseball backend
  */
 
-import type { User, Team, Game, MLBPlayer, ApiError, GameTier, PlayRecord } from '../types';
+import type { User, Team, Game, MLBPlayer, ApiError, GameTier, PlayRecord, Club, LineupEntry } from '../types';
 import type { AuthResponse as ContractAuthResponse, AuthUser } from '../types/contracts/index.js';
 
 // Same origin by default: Vercel serves the API under /api, and the Vite dev
@@ -214,6 +214,22 @@ export async function createTeam(name: string): Promise<Team> {
   });
 }
 
+export async function getClubs(): Promise<{ clubs: Club[] }> {
+  return fetchWithAuth('/clubs');
+}
+
+export async function getClubLineup(clubId: string): Promise<{ club: Club; lineup: LineupEntry[] }> {
+  return fetchWithAuth(`/clubs/${clubId}/lineup`);
+}
+
+/** A complete, game-ready team built from a real club's roster. */
+export async function createTeamFromClub(clubId: string, name?: string): Promise<Team> {
+  return fetchWithAuth('/teams/from-club', {
+    method: 'POST',
+    body: JSON.stringify({ clubId, name }),
+  });
+}
+
 export async function updateTeamRoster(
   teamId: string,
   slots: Array<{ position: string; mlbPlayerId: number; battingOrder: number | null }>
@@ -270,6 +286,14 @@ export async function createGame(teamId: string, tier: GameTier = 'arcade'): Pro
   return fetchWithAuth('/games', {
     method: 'POST',
     body: JSON.stringify({ teamId, tier }),
+  });
+}
+
+/** Start a game against the computer; omit the club for a random opponent. */
+export async function createCpuGame(teamId: string, opponentClubId?: string): Promise<Game> {
+  return fetchWithAuth('/games/cpu', {
+    method: 'POST',
+    body: JSON.stringify({ teamId, opponentClubId }),
   });
 }
 

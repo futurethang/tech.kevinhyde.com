@@ -8,15 +8,19 @@
 import { resolveAtBat, advanceRunners, handleInningLogic, generateDescription } from './game-engine.js';
 import type { GameState, BatterStats, PitcherStats, OutcomeType, TeamStats, GameContext } from './game-engine.js';
 import * as teamService from './team-service.js';
-import { getPlayerById } from './mlb-sync.js';
+import { getPlayerById, withPitchingRates } from './mlb-sync.js';
 import { randomUUID } from 'crypto';
 import { gameRepository, GameConflictError } from '../repositories/game-repository.js';
 import { createSeededRng, normalizeSeed } from './simulation-rng.js';
 import { notifyGameUpdated } from './realtime.js';
 import { type GameTier, type TierProfile, TIER_PROFILES } from '../../../contracts/tier.js';
+import { type Club, getClubLineup, lineupToRoster } from './clubs.js';
 
 /** A player who stops sending heartbeats for this long forfeits. */
 export const DISCONNECT_TIMEOUT_MS = 60_000;
+
+/** Stands in for the opponent's user id in games against the computer. */
+export const CPU_USER_ID = 'cpu';
 /** Plays kept on the game so a refetching client can replay what it missed. */
 const RECENT_PLAYS_LIMIT = 20;
 
@@ -59,6 +63,8 @@ export interface Game {
   version?: number;
   homeLastSeenAt?: string;
   visitorLastSeenAt?: string;
+  /** 'cpu' when the visitor is the computer; the human plays both sides' rolls */
+  opponent?: 'human' | 'cpu';
 }
 
 export type GameEndReason = 'completed' | 'forfeit' | 'disconnect_timeout';
@@ -149,17 +155,26 @@ export interface HeartbeatResult {
   timeoutMs: number;
 }
 
-async function hydrateTeamForGame(teamId: string): Promise<TeamWithRoster> {
-  const team = await teamService.getTeamById(teamId);
-  if (!team) {
-    throw new Error('Team not found');
-  }
+function toPitcherStats(stats: Parameters<typeof withPitchingRates>[0]): PitcherStats {
+  const rated = withPitchingRates(stats);
+  return {
+    era: rated.era ?? 0,
+    whip: rated.whip ?? 0,
+    kPer9: rated.kPer9 ?? 0,
+    bbPer9: rated.bbPer9 ?? 0,
+    hrPer9: rated.hrPer9 ?? 0,
+  };
+}
 
-  const roster = await Promise.all(
-    (team.roster || []).map(async (slot) => {
+/** Attach each player's stats to the roster, snapshotted for the game. */
+async function hydrateRoster(slots: RosterSlot[]): Promise<RosterSlot[]> {
+  return Promise.all(
+    slots.map(async (slot) => {
       const player = await getPlayerById(slot.mlbPlayerId);
       return {
-        ...slot,
+        position: slot.position,
+        mlbPlayerId: slot.mlbPlayerId,
+        battingOrder: slot.battingOrder,
         playerData: player
           ? {
               name: player.fullName,
@@ -174,31 +189,29 @@ async function hydrateTeamForGame(teamId: string): Promise<TeamWithRoster> {
                     ab: player.battingStats.atBats,
                   }
                 : undefined,
-              pitchingStats: player.pitchingStats
-                ? {
-                    era: player.pitchingStats.era,
-                    whip: player.pitchingStats.whip,
-                    kPer9: player.pitchingStats.kPer9,
-                    bbPer9: player.pitchingStats.bbPer9,
-                    hrPer9: player.pitchingStats.hrPer9,
-                  }
-                : undefined,
+              pitchingStats: player.pitchingStats ? toPitcherStats(player.pitchingStats) : undefined,
             }
           : undefined,
       };
     })
   );
+}
 
-  return {
-    id: team.id,
-    name: team.name,
-    userId: team.userId,
-    roster,
-    battingOrder: roster
-      .filter((slot) => slot.position !== 'SP' && slot.battingOrder != null)
-      .sort((a, b) => (a.battingOrder ?? 0) - (b.battingOrder ?? 0))
-      .map((slot) => slot.mlbPlayerId),
-  };
+function battingOrderOf(roster: RosterSlot[]): number[] {
+  return roster
+    .filter((slot) => slot.position !== 'SP' && slot.battingOrder != null)
+    .sort((a, b) => (a.battingOrder ?? 0) - (b.battingOrder ?? 0))
+    .map((slot) => slot.mlbPlayerId);
+}
+
+async function hydrateTeamForGame(teamId: string): Promise<TeamWithRoster> {
+  const team = await teamService.getTeamById(teamId);
+  if (!team) {
+    throw new Error('Team not found');
+  }
+
+  const roster = await hydrateRoster(team.roster || []);
+  return { id: team.id, name: team.name, userId: team.userId, roster, battingOrder: battingOrderOf(roster) };
 }
 
 // ============================================
@@ -233,6 +246,7 @@ function createInitialState(): GameState {
     scores: [0, 0],
     bases: [false, false, false],
     currentBatterIndex: 0,
+    lineupIndex: [0, 0],
     inningScores: [[0, 0]],
     teamStats: [emptyTeamStats(), emptyTeamStats()],
   };
@@ -322,6 +336,59 @@ export async function createGame(
 }
 
 /**
+ * Start a game against the computer. The computer fields a real club and bats
+ * first (visitor); the human starts right away, no join code needed.
+ */
+export async function createCpuGame(
+  userId: string,
+  teamId: string,
+  club: Club,
+  tier: GameTier = 'arcade',
+  simInput?: SimulationConfigInput
+): Promise<Game> {
+  const lineup = await getClubLineup(club);
+  if (!lineup) {
+    throw new GameError('not_found', `The ${club.nickname} can't field a team right now`, 404);
+  }
+  const roster = await hydrateRoster(lineupToRoster(lineup));
+  const now = new Date().toISOString();
+
+  let joinCode = generateJoinCode();
+  while (await gameRepository.hasJoinCode(joinCode)) {
+    joinCode = generateJoinCode();
+  }
+
+  const game: Game = {
+    id: randomUUID(),
+    joinCode,
+    tier,
+    rules: TIER_PROFILES[tier],
+    opponent: 'cpu',
+    homeTeamId: teamId,
+    homeUserId: userId,
+    visitorTeamId: `cpu:${club.id}`,
+    visitorUserId: CPU_USER_ID,
+    status: 'active',
+    state: createInitialState(),
+    homeTeam: await hydrateTeamForGame(teamId),
+    visitorTeam: {
+      id: `cpu:${club.id}`,
+      name: club.nickname,
+      userId: CPU_USER_ID,
+      roster,
+      battingOrder: battingOrderOf(roster),
+    },
+    createdAt: now,
+    startedAt: now,
+    simulation: createSimulationConfig(simInput),
+    recentPlays: [],
+  };
+
+  await gameRepository.create(game);
+  return game;
+}
+
+/**
  * Join an existing game
  */
 export async function joinGame(gameId: string, userId: string, teamId: string): Promise<Game> {
@@ -390,7 +457,8 @@ async function applyMove(game: Game, input: MoveInput): Promise<MoveResult> {
   const pitchingTeam = state.isTopOfInning ? game.homeTeam : game.visitorTeam;
 
   // Get current batter from batting order
-  const batterIndex = state.currentBatterIndex % 9;
+  const side = state.isTopOfInning ? 0 : 1;
+  const batterIndex = (state.lineupIndex ? state.lineupIndex[side] : state.currentBatterIndex) % 9;
   const batter = battingTeam?.roster.find((r) => r.battingOrder === batterIndex + 1);
   const pitcher = pitchingTeam?.roster.find((r) => r.position === 'SP');
 
@@ -464,6 +532,12 @@ async function applyMove(game: Game, input: MoveInput): Promise<MoveResult> {
     outs: state.outs + outsRecorded,
     currentBatterIndex: state.currentBatterIndex + 1,
   };
+  // Each lineup keeps its own place in the order across innings
+  if (state.lineupIndex) {
+    const next: [number, number] = [...state.lineupIndex];
+    next[side] += 1;
+    newState.lineupIndex = next;
+  }
 
   // Update score
   if (runsScored > 0) {
@@ -550,6 +624,8 @@ async function applyMove(game: Game, input: MoveInput): Promise<MoveResult> {
 
 function isUserTurn(game: Game, userId: string): boolean {
   if (!game.state) return false;
+  // Against the computer the human rolls for both sides, one at-bat at a time
+  if (game.opponent === 'cpu') return userId === game.homeUserId;
   // Top of inning = visitor bats (visitor rolls); bottom = home bats
   return game.state.isTopOfInning ? userId === game.visitorUserId : userId === game.homeUserId;
 }
@@ -675,7 +751,8 @@ export async function heartbeat(gameId: string, userId: string, now = new Date()
   let status = game.status;
   let version = game.version ?? 0;
 
-  if (game.status === 'active') {
+  // The computer never leaves
+  if (game.status === 'active' && game.opponent !== 'cpu') {
     const opponentSeen = side === 'home' ? game.visitorLastSeenAt : game.homeLastSeenAt;
     // Before the first heartbeat, measure from when the game started
     const since = opponentSeen ?? game.startedAt ?? game.createdAt;

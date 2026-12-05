@@ -1,119 +1,224 @@
 /**
- * Home Page - Dashboard with quick actions
- * v5 Topps design: navy palette, gold accents, gloss surfaces
+ * Home: the fastest way into a game. One tap plays the computer with your
+ * team; new players pick a real club first.
  */
 
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Card, CardContent, Button } from '../components/common';
-import { Header, PageContainer } from '../components/layout/Header';
+import toast from 'react-hot-toast';
+import { Button, ButtonLink } from '../components/common';
+import { Die } from '../components/riso';
 import { useAuthStore } from '../stores/authStore';
+import { useTeams } from '../hooks/useTeams';
+import * as api from '../services/api';
+import { CPU_USER_ID, type Game, type Team } from '../types';
+
+function scoreLine(game: Game, myId: string): string {
+  if (game.status === 'waiting') return `Waiting for a friend · code ${game.joinCode}`;
+  const state = game.state;
+  if (!state) return 'In progress';
+  const half = state.isTopOfInning ? 'Top' : 'Bot';
+  const iAmHome = game.homeUserId === myId;
+  const [visitorRuns, homeRuns] = state.scores;
+  const mine = iAmHome ? homeRuns : visitorRuns;
+  const theirs = iAmHome ? visitorRuns : homeRuns;
+  return `${half} ${state.inning} · ${mine}–${theirs}`;
+}
+
+function opponentName(game: Game, myId: string): string {
+  const theirs = game.homeUserId === myId ? game.visitorTeam : game.homeTeam;
+  if (game.visitorUserId === CPU_USER_ID) return `CPU ${game.visitorTeam?.name ?? ''}`.trim();
+  return theirs?.name ?? 'Open seat';
+}
 
 export function Home() {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
+  const { readyTeams, loading } = useTeams();
+  const [teamId, setTeamId] = useState<string | null>(null);
+  const [games, setGames] = useState<Game[]>([]);
+  const [starting, setStarting] = useState(false);
 
-  const handleLogout = () => {
-    logout();
-    navigate('/auth');
-  };
+  const team: Team | undefined = readyTeams.find((t) => t.id === teamId) ?? readyTeams[0];
+
+  useEffect(() => {
+    api
+      .getActiveGames()
+      .then(({ games }) => setGames(games))
+      .catch(() => setGames([]));
+  }, []);
+
+  async function playComputer() {
+    if (!team) return;
+    setStarting(true);
+    try {
+      const game = await api.createCpuGame(team.id);
+      navigate(`/game/${game.id}`);
+    } catch (err) {
+      toast.error((err as { message?: string })?.message || 'Could not start the game');
+      setStarting(false);
+    }
+  }
+
+  function cycleTeam() {
+    if (readyTeams.length < 2 || !team) return;
+    const index = readyTeams.findIndex((t) => t.id === team.id);
+    setTeamId(readyTeams[(index + 1) % readyTeams.length].id);
+  }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--color-surface-page)]">
-      <Header
-        title="Dice Baseball"
-        rightAction={
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleLogout}
-          >
-            Logout
-          </Button>
-        }
-      />
+    <div className="min-h-screen flex flex-col">
+      <header className="max-w-xl w-full mx-auto flex items-center justify-between px-4 pt-4">
+        <span className="font-cond font-bold uppercase tracking-wide text-[var(--color-ink-soft)]">
+          {user?.displayName}
+          {user && (
+            <span className="ml-2 tabular text-[var(--color-ink)]">
+              {user.wins}–{user.losses}
+            </span>
+          )}
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            logout();
+            navigate('/auth');
+          }}
+        >
+          Log out
+        </Button>
+      </header>
 
-      <PageContainer>
-        {/* Logo and Welcome */}
-        <div className="text-center mb-8">
-          <div className="text-6xl mb-4">&#x26BE;</div>
-          <h2
-            className="text-2xl font-bold text-[var(--color-topps-gold)] ink-bleed-heavy"
-            style={{ fontFamily: 'var(--font-script)' }}
+      <main className="flex-1 max-w-xl w-full mx-auto px-4 pb-10">
+        {/* Poster masthead */}
+        <section className="relative pt-6 pb-8 overflow-hidden">
+          <div className="absolute -right-6 top-2 w-44 h-44 rounded-full halftone text-[var(--color-pink)] opacity-70" />
+          <div className="absolute right-20 top-24 w-28 h-28 rounded-full halftone-fine text-[var(--color-blue)] opacity-60" />
+          <div className="relative flex gap-3 mb-2" aria-hidden>
+            <div className="rotate-[-12deg]">
+              <Die value={6} size={52} />
+            </div>
+            <div className="rotate-[9deg] mt-3">
+              <Die value={3} size={52} fill="var(--color-paper-light)" plate="var(--color-blue)" />
+            </div>
+          </div>
+          <h1
+            className="relative font-varsity text-[64px] leading-[0.88] misprint"
+            style={{ textTransform: 'none', letterSpacing: '-0.01em' }}
           >
-            Dice Baseball
-          </h2>
-          <p className="text-[var(--color-topps-gold)] font-display text-lg">STATS EDITION</p>
-        </div>
+            Dice
+            <br />
+            Baseball
+          </h1>
+          <p className="relative mt-4 font-cond font-bold text-xl uppercase tracking-wide">
+            Real lineups. Two dice. Nine innings.
+          </p>
+        </section>
 
-        {/* User Stats */}
-        {user && (
-          <Card className="mb-6">
-            <CardContent>
-              <p className="text-[var(--color-text-muted)]">Welcome back,</p>
-              <p className="text-xl font-semibold text-[var(--color-text-primary)]">{user.displayName}!</p>
-              <p className="text-sm text-[var(--color-text-muted)] mt-1">
-                Record: {user.wins}-{user.losses}
-                {user.wins + user.losses > 0 && (
-                  <span className="text-[var(--color-stadium-green)] ml-1">
-                    ({((user.wins / (user.wins + user.losses)) * 100).toFixed(0)}%)
-                  </span>
-                )}
-              </p>
-            </CardContent>
-          </Card>
+        {/* The one big action */}
+        {loading ? (
+          <div className="plate h-40 animate-pulse" />
+        ) : team ? (
+          <section className="plate p-5" style={{ '--plate': 'var(--color-blue)' } as React.CSSProperties}>
+            <p className="font-cond font-bold uppercase tracking-wide text-sm text-[var(--color-ink-soft)]">
+              Your team
+            </p>
+            <button
+              type="button"
+              onClick={cycleTeam}
+              className="font-varsity text-3xl text-left leading-tight"
+              style={{ textTransform: 'none' }}
+              aria-label={readyTeams.length > 1 ? `Team: ${team.name}. Tap to switch team` : `Team: ${team.name}`}
+            >
+              {team.name}
+              {readyTeams.length > 1 && (
+                <span className="ml-2 align-middle font-cond text-base text-[var(--color-blue)] underline decoration-2 underline-offset-4">
+                  switch
+                </span>
+              )}
+            </button>
+            <div className="mt-5 grid gap-4">
+              <Button variant="roll" size="lg" onClick={playComputer} isLoading={starting} data-testid="home-play-cpu">
+                Play the computer
+              </Button>
+              <ButtonLink to="/play" variant="secondary" data-testid="nav-play-link">
+                Play a friend
+              </ButtonLink>
+            </div>
+          </section>
+        ) : (
+          <section className="plate p-5" style={{ '--plate': 'var(--color-yellow)' } as React.CSSProperties}>
+            <h2 className="font-varsity text-3xl normal-case" style={{ textTransform: 'none' }}>
+              Pick your club
+            </h2>
+            <p className="mt-2 text-[var(--color-ink-soft)]">
+              Start with any MLB team&rsquo;s real lineup. You can swap players any time.
+            </p>
+            <ButtonLink to="/start" variant="roll" size="lg" className="w-full mt-5" data-testid="home-pick-club">
+              Choose a team
+            </ButtonLink>
+            <Link to="/play" data-testid="nav-play-link" className="sr-only">
+              Play
+            </Link>
+          </section>
         )}
 
-        {/* Quick Actions */}
-        <div className="space-y-3">
-          <Link to="/play" className="block" data-testid="nav-play-link">
-            <Card variant="interactive">
-              <CardContent className="flex items-center gap-4">
-                <span className="text-3xl">&#x1F3AE;</span>
-                <div>
-                  <p className="font-semibold text-[var(--color-text-primary)] text-lg font-display">PLAY</p>
-                  <p className="text-sm text-[var(--color-text-muted)]">Start or join a game</p>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
+        {/* Games in progress */}
+        {games.length > 0 && user && (
+          <section className="mt-10">
+            <h2 className="text-2xl mb-3">Still playing</h2>
+            <ul className="grid gap-3">
+              {games.map((game) => (
+                <li key={game.id}>
+                  <Link
+                    to={`/game/${game.id}`}
+                    className="plate press flex items-center justify-between px-4 py-3"
+                    style={{ '--plate': 'var(--color-yellow)' } as React.CSSProperties}
+                  >
+                    <span>
+                      <span className="block font-cond font-extrabold text-xl uppercase">vs {opponentName(game, user.id)}</span>
+                      <span className="block text-sm text-[var(--color-ink-soft)] tabular">{scoreLine(game, user.id)}</span>
+                    </span>
+                    <span className="font-cond font-extrabold uppercase text-[var(--color-blue)]">Resume →</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-          <Link to="/teams" className="block">
-            <Card variant="interactive">
-              <CardContent className="flex items-center gap-4">
-                <span className="text-3xl">&#x1F465;</span>
-                <div>
-                  <p className="font-semibold text-[var(--color-text-primary)] text-lg font-display">MY TEAMS</p>
-                  <p className="text-sm text-[var(--color-text-muted)]">Build and manage rosters</p>
-                </div>
-              </CardContent>
-            </Card>
+        {/* Everything else */}
+        <nav className="mt-10 grid grid-cols-2 gap-4" aria-label="More">
+          <Link
+            to="/teams"
+            className="plate press p-4 min-h-[112px] flex flex-col justify-between"
+            style={{ '--plate': 'var(--color-pink)' } as React.CSSProperties}
+          >
+            <span className="font-varsity text-xl" style={{ textTransform: 'none' }}>
+              My teams
+            </span>
+            <span className="text-sm text-[var(--color-ink-soft)]">Edit lineups on the field</span>
           </Link>
-
-          <Link to="/players" className="block">
-            <Card variant="interactive">
-              <CardContent className="flex items-center gap-4">
-                <span className="text-3xl">&#x1F50D;</span>
-                <div>
-                  <p className="font-semibold text-[var(--color-text-primary)] text-lg font-display">PLAYER DATABASE</p>
-                  <p className="text-sm text-[var(--color-text-muted)]">Browse MLB players & stats</p>
-                </div>
-              </CardContent>
-            </Card>
+          <Link
+            to="/start"
+            className="plate press p-4 min-h-[112px] flex flex-col justify-between"
+            style={{ '--plate': 'var(--color-green)' } as React.CSSProperties}
+          >
+            <span className="font-varsity text-xl" style={{ textTransform: 'none' }}>
+              New from a club
+            </span>
+            <span className="text-sm text-[var(--color-ink-soft)]">All 30 real rosters</span>
           </Link>
-        </div>
-
-        {/* Footer */}
-        <div className="mt-8 pt-4 border-t border-[var(--color-text-dim)]">
-          <div className="flex justify-between text-sm text-[var(--color-text-muted)]">
-            <button className="flex items-center gap-2 hover:text-[var(--color-text-secondary)] transition-colors">
-              <span>&#x2699;&#xFE0F;</span> Settings
-            </button>
-            <button className="flex items-center gap-2 hover:text-[var(--color-text-secondary)] transition-colors">
-              <span>&#x1F4CA;</span> Full History
-            </button>
-          </div>
-        </div>
-      </PageContainer>
+          <Link
+            to="/players"
+            className="col-span-2 plate press px-4 py-3 flex items-center justify-between"
+            style={{ '--plate': 'var(--color-blue)' } as React.CSSProperties}
+          >
+            <span className="font-cond font-extrabold text-xl uppercase">Player database</span>
+            <span className="text-sm text-[var(--color-ink-soft)]">Every MLB player</span>
+          </Link>
+        </nav>
+      </main>
     </div>
   );
 }

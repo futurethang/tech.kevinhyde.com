@@ -6,6 +6,7 @@
 
 import { supabase } from './supabase.js';
 import type { MLBPlayer } from '../types/contracts/index';
+import { getFixturePlayer, inningsToNumber } from './clubs.js';
 
 export interface BattingStats {
   gamesPlayed: number;
@@ -97,9 +98,25 @@ export async function getPlayers(options: GetPlayersOptions): Promise<GetPlayers
  */
 export async function getPlayerById(mlbId: number): Promise<MLBPlayer | null> {
   // Without a database (DATA_STORE=memory experiments) games fall back to
-  // league-average stats rather than failing
-  if (!process.env.SUPABASE_URL) return null;
+  // league-average stats rather than failing; the two fixture clubs are known
+  if (!process.env.SUPABASE_URL) return getFixturePlayer(mlbId);
   return await supabase.getMLBPlayerById(mlbId);
+}
+
+/**
+ * Per-9 rates, derived from the raw totals when they're missing. Rows synced
+ * before the strikeoutsPer9Inn fix store kPer9/bbPer9 as 0.
+ */
+export function withPitchingRates<T extends Partial<PitchingStats>>(stats: T): T {
+  const innings = inningsToNumber(stats.inningsPitched ?? 0);
+  if (innings <= 0) return stats;
+  const per9 = (count: number | undefined) => Math.round(((count ?? 0) * 9 * 100) / innings) / 100;
+  return {
+    ...stats,
+    kPer9: stats.kPer9 || per9(stats.strikeouts),
+    bbPer9: stats.bbPer9 || per9(stats.walks),
+    hrPer9: stats.hrPer9 || per9(stats.homeRuns),
+  };
 }
 
 // Utility functions for legacy API compatibility

@@ -70,7 +70,10 @@ export interface GameState {
   outs: number;
   scores: [number, number]; // [visitor, home]
   bases: [boolean, boolean, boolean];
+  /** Plate appearances so far, both teams together */
   currentBatterIndex: number;
+  /** Where each lineup is up to: [visitor, home]. Missing on games started before it existed. */
+  lineupIndex?: [number, number];
   isGameOver?: boolean;
   winner?: string;
   inningScores?: Array<[number, number]>; // per-inning [visitor, home] runs

@@ -20,11 +20,11 @@ export function useGameDerivedState() {
     const battingTeam = gameState.isTopOfInning ? currentGame.visitorTeam : currentGame.homeTeam;
     if (!battingTeam?.roster) return null;
 
-    const lineupSpot = (gameState.currentBatterIndex % 9) + 1;
+    const side = gameState.isTopOfInning ? 0 : 1;
+    const index = gameState.lineupIndex ? gameState.lineupIndex[side] : gameState.currentBatterIndex;
+    const lineupSpot = (index % 9) + 1;
     const currentBatterSlot = battingTeam.roster.find(
-      (slot) =>
-        slot.position !== 'SP' &&
-        (slot.battingOrder === lineupSpot || slot.battingOrder === lineupSpot - 1)
+      (slot) => slot.position !== 'SP' && slot.battingOrder === lineupSpot
     );
     const fallbackBatterSlot = battingTeam.roster.find((slot) => slot.position !== 'SP');
 
