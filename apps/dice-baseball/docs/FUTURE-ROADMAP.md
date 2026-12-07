@@ -4,6 +4,8 @@ All enhancement ideas organized by priority. Items within each section are unord
 
 **See also:** [`EXPERIENCE-TIERS.md`](./EXPERIENCE-TIERS.md) — the player-facing tier framework (Arcade → Team Builder → Manager Mode) that drives feature prioritization.
 
+**New ideas** land unsorted in [`IDEAS.md`](./IDEAS.md) and move here once they're prioritized.
+
 ---
 
 ## Priority 1: Playable Core (Arcade Mode)

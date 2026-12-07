@@ -90,6 +90,7 @@ All specifications are in the `docs/` folder:
 | `FUTURE-ROADMAP.md` | Prioritized feature backlog aligned to tier delivery phases |
 | `GAME-FEEL.md` | How every roll should feel: the five beats, reward tiers, honesty rules, sound and visual direction, decision log |
 | `SOUND-CUE-SHEET.md` | Every sound cue: where it fires, its brief, and a generation prompt for replacing the placeholder |
+| `IDEAS.md` | Unsorted ideas inbox: each idea as given, what it touches, what's open. Sorted ideas move to `FUTURE-ROADMAP.md` |
 
 **Before changing the game screen, dice, sounds or celebrations, read `GAME-FEEL.md`** and add to its decision log when you change a rule. Stage any moment and audition sounds in the FX Lab at `/lab`.
 
