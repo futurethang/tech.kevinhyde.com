@@ -5,6 +5,15 @@
 
 import type { GameState } from '../../types';
 
+/** A number that flips like a scoreboard card whenever it changes */
+function Flip({ value }: { value: number | string }) {
+  return (
+    <span key={value} className="animate-flip">
+      {value}
+    </span>
+  );
+}
+
 interface LinescoreProps {
   state: GameState;
   visitorName: string;
@@ -28,7 +37,7 @@ export function Linescore({ state, visitorName, homeName, live = false }: Linesc
         key={inning}
         className={`w-7 text-center tabular ${current ? 'bg-[var(--color-pink)] text-[var(--color-ink)]' : ''}`}
       >
-        {notYet && !current ? '' : runs ?? 0}
+        {notYet && !current ? '' : <Flip value={runs ?? 0} />}
       </td>
     );
   };
@@ -55,10 +64,12 @@ export function Linescore({ state, visitorName, homeName, live = false }: Linesc
                 {team === 0 ? visitorName : homeName}
               </td>
               {Array.from({ length: innings }, (_, i) => cell(team, i + 1))}
-              <td className="w-9 text-center tabular font-extrabold text-2xl text-[var(--color-yellow)]">
-                {state.scores[team]}
+              <td className="w-9 text-center tabular font-extrabold text-2xl text-[var(--color-yellow)]" data-runs-cell={team}>
+                <Flip value={state.scores[team]} />
               </td>
-              <td className="w-9 pr-1 text-center tabular">{hits[team]}</td>
+              <td className="w-9 pr-1 text-center tabular">
+                <Flip value={hits[team]} />
+              </td>
             </tr>
           ))}
         </tbody>

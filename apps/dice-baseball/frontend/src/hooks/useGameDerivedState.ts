@@ -4,11 +4,27 @@
 
 import { useGameStore } from '../stores/gameStore';
 import { useAuthStore } from '../stores/authStore';
-import type { MLBPlayer } from '../types';
+import type { Game, GameState, MLBPlayer } from '../types';
 
-export function useGameDerivedState() {
+/** Who is due up for this state, by name: a pure version for the show's walk-up */
+export function batterNameFor(game: Game | null, state: GameState): string | null {
+  const battingTeam = state.isTopOfInning ? game?.visitorTeam : game?.homeTeam;
+  if (!battingTeam?.roster) return null;
+  const side = state.isTopOfInning ? 0 : 1;
+  const index = state.lineupIndex ? state.lineupIndex[side] : state.currentBatterIndex;
+  const slot = battingTeam.roster.find((s) => s.position !== 'SP' && s.battingOrder === (index % 9) + 1);
+  const resolved = toDisplayPlayer(slot, slot?.position || 'DH');
+  return resolved?.fullName ?? null;
+}
+
+/**
+ * The batter and pitcher for a state. Pass the show's display state so the
+ * matchup changes when the play on screen settles, not when the server answers.
+ */
+export function useGameDerivedState(stateOverride?: GameState | null) {
   const currentGame = useGameStore((s) => s.currentGame);
-  const gameState = useGameStore((s) => s.gameState);
+  const storeState = useGameStore((s) => s.gameState);
+  const gameState = stateOverride ?? storeState;
   const playLog = useGameStore((s) => s.playLog);
   const user = useAuthStore((s) => s.user);
 

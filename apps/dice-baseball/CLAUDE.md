@@ -88,6 +88,10 @@ All specifications are in the `docs/` folder:
 | `EXPERIENCE-TIERS.md` | Player-facing tier framework: Arcade, Team Builder, Manager Mode |
 | `TIER-ARCHITECTURE.md` | Developer guide for feature gating, data model, migration path |
 | `FUTURE-ROADMAP.md` | Prioritized feature backlog aligned to tier delivery phases |
+| `GAME-FEEL.md` | How every roll should feel: the five beats, reward tiers, honesty rules, sound and visual direction, decision log |
+| `SOUND-CUE-SHEET.md` | Every sound cue: where it fires, its brief, and a generation prompt for replacing the placeholder |
+
+**Before changing the game screen, dice, sounds or celebrations, read `GAME-FEEL.md`** and add to its decision log when you change a rule. Stage any moment and audition sounds in the FX Lab at `/lab`.
 
 **Read the relevant doc before implementing any feature.** For any tier-specific work, read `TIER-ARCHITECTURE.md` first — it defines the patterns that prevent refactors.
 

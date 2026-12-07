@@ -2,15 +2,14 @@
  * useGameSession - game sync lifecycle, event handlers, and game actions
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useGameStore } from '../stores/gameStore';
 import { useAuthStore } from '../stores/authStore';
+import { useShowStore } from '../fx/showStore';
 import * as api from '../services/api';
 import * as gameSync from '../services/gameSync';
 import type { RollResultEvent } from '../types/contracts/index.js';
 import type { GameState, GameTier, TierProfile, Game } from '../types';
-
-const RESULT_HOLD_MS = 450;
 
 export function useGameSession(gameId: string | undefined) {
   const user = useAuthStore((s) => s.user);
@@ -33,8 +32,8 @@ export function useGameSession(gameId: string | undefined) {
   const [error, setError] = useState('');
   const [gameEnded, setGameEnded] = useState(false);
   const [winner, setWinner] = useState<string | null>(null);
-  const [isResultHold, setIsResultHold] = useState(false);
-  const holdTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A play is on screen: the show runner holds the next roll until it settles
+  const isResultHold = useShowStore((s) => s.busy && s.phase !== 'windup' && s.phase !== 'spin');
 
   function updateTurn(state: GameState, game?: Game) {
     const currentGame = game || useGameStore.getState().currentGame;
@@ -80,18 +79,13 @@ export function useGameSession(gameId: string | undefined) {
             }
           }),
           gameSync.on<RollResultEvent>('game:roll-result', (result) => {
+            // The show goes first, so the screen is already holding the
+            // pre-play picture when the truth below lands (GAME-FEEL H2)
+            useShowStore.getState().enqueue(result);
             setLastRoll(result.diceRolls, result.outcome);
             setGameState(result.newState);
             addPlayLogEntry(result);
-
-            setIsResultHold(true);
-            if (holdTimeoutRef.current) clearTimeout(holdTimeoutRef.current);
-            holdTimeoutRef.current = setTimeout(() => {
-              setIsResultHold(false);
-              setRolling(false);
-              holdTimeoutRef.current = null;
-            }, RESULT_HOLD_MS);
-
+            setRolling(false);
             setError('');
           }),
           gameSync.on<{ winnerId: string }>('game:ended', ({ winnerId }) => {
@@ -107,6 +101,7 @@ export function useGameSession(gameId: string | undefined) {
           gameSync.on<{ error: string; message: string }>('error', ({ message }) => {
             setError(message);
             setRolling(false);
+            useShowStore.getState().abort();
           }),
         ];
 
@@ -136,8 +131,6 @@ export function useGameSession(gameId: string | undefined) {
     return () => {
       cancelled = true;
       cleanup?.();
-      if (holdTimeoutRef.current) clearTimeout(holdTimeoutRef.current);
-      setIsResultHold(false);
       gameSync.clearHandlers();
       gameSync.stop();
       resetGame();
@@ -155,10 +148,14 @@ export function useGameSession(gameId: string | undefined) {
     }
   }, [gameState, currentGame, user, setMyTurn]);
 
+  /** Take your turn. The show runner has already started the dice spinning. */
   function handleRoll() {
     if (!gameId) return;
     const { isMyTurn, isRolling } = useGameStore.getState();
-    if (!isMyTurn || isRolling || isResultHold) return;
+    if (!isMyTurn || isRolling) {
+      useShowStore.getState().abort();
+      return;
+    }
     setRolling(true);
     void gameSync.rollDice(gameId);
   }
@@ -171,7 +168,10 @@ export function useGameSession(gameId: string | undefined) {
   function rollForCpu() {
     if (!gameId) return;
     const { isRolling } = useGameStore.getState();
-    if (!isCpuTurn || isRolling || isResultHold) return;
+    if (!isCpuTurn || isRolling) {
+      useShowStore.getState().abort();
+      return;
+    }
     setRolling(true);
     void gameSync.rollDice(gameId);
   }

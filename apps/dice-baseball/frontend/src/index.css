@@ -128,23 +128,39 @@ button, a, [role='button'] {
 
 /* Headline overprint: ink letters with the pink plate slipped off-register */
 .misprint {
-  text-shadow: 3px 3px 0 var(--color-pink);
+  text-shadow: calc(3px + var(--slip-x)) calc(3px + var(--slip-y)) 0 var(--color-pink);
 }
 .misprint-blue {
-  text-shadow: 3px 3px 0 var(--color-blue);
+  text-shadow: calc(3px + var(--slip-x)) calc(3px + var(--slip-y)) 0 var(--color-blue);
 }
 .misprint-yellow {
-  text-shadow: 3px 3px 0 var(--color-yellow);
+  text-shadow: calc(3px + var(--slip-x)) calc(3px + var(--slip-y)) 0 var(--color-yellow);
 }
 .misprint-sm {
   text-shadow: 2px 2px 0 var(--color-pink);
+}
+
+/*
+ * Press slip (GAME-FEEL §9): on a big hit the second plate jumps off
+ * register. Registered so the offsets can animate on the game screen root
+ * and every plate, shadow and misprint underneath slips together.
+ */
+@property --slip-x {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --slip-y {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
 }
 
 /* Printed block: ink keyline + a second plate offset behind it */
 .plate {
   background: var(--color-paper-light);
   border: 2.5px solid var(--color-ink);
-  box-shadow: 5px 5px 0 var(--plate, var(--color-pink));
+  box-shadow: calc(5px + var(--slip-x)) calc(5px + var(--slip-y)) 0 var(--plate, var(--color-pink));
 }
 
 /* Pressable plates sink into their shadow */
@@ -239,6 +255,188 @@ button, a, [role='button'] {
 .animate-run-in { animation: run-in 0.35s ease-out both; }
 .animate-rise { animation: rise 0.35s ease-out both; }
 .animate-sheet-up { animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+
+/* ===== GAMEPLAY SHOW (GAME-FEEL.md) ===== */
+
+/* Press slip: the page jolts and the plates misregister, then settle */
+@keyframes slip-1 {
+  0% { --slip-x: 0px; --slip-y: 0px; transform: translate(0, 0); }
+  20% { --slip-x: 4px; --slip-y: -3px; transform: translate(-2px, 1px); }
+  55% { --slip-x: -2px; --slip-y: 2px; transform: translate(1px, -1px); }
+  100% { --slip-x: 0px; --slip-y: 0px; transform: translate(0, 0); }
+}
+@keyframes slip-2 {
+  0% { --slip-x: 0px; --slip-y: 0px; transform: translate(0, 0) rotate(0); }
+  12% { --slip-x: 9px; --slip-y: -6px; transform: translate(-5px, 4px) rotate(-0.6deg); }
+  30% { --slip-x: -7px; --slip-y: 5px; transform: translate(4px, -3px) rotate(0.5deg); }
+  55% { --slip-x: 4px; --slip-y: -2px; transform: translate(-2px, 2px) rotate(-0.2deg); }
+  80% { --slip-x: -2px; --slip-y: 1px; transform: translate(1px, 0) rotate(0); }
+  100% { --slip-x: 0px; --slip-y: 0px; transform: translate(0, 0) rotate(0); }
+}
+@keyframes slip-3 {
+  0% { --slip-x: 0px; --slip-y: 0px; transform: translate(0, 0) rotate(0); }
+  8% { --slip-x: 14px; --slip-y: -10px; transform: translate(-9px, 6px) rotate(-1.2deg); }
+  20% { --slip-x: -12px; --slip-y: 9px; transform: translate(8px, -6px) rotate(1deg); }
+  35% { --slip-x: 9px; --slip-y: -6px; transform: translate(-6px, 4px) rotate(-0.7deg); }
+  52% { --slip-x: -6px; --slip-y: 4px; transform: translate(4px, -2px) rotate(0.4deg); }
+  72% { --slip-x: 3px; --slip-y: -2px; transform: translate(-2px, 1px) rotate(-0.15deg); }
+  100% { --slip-x: 0px; --slip-y: 0px; transform: translate(0, 0) rotate(0); }
+}
+.slip-1 { animation: slip-1 0.35s ease-out both; }
+.slip-2 { animation: slip-2 0.6s ease-out both; }
+.slip-3 { animation: slip-3 0.9s ease-out both; }
+
+/* A flood of spot ink, overprinted */
+@keyframes ink-flood {
+  0% { opacity: 0; }
+  18% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+.animate-ink-flood { animation: ink-flood 0.42s ease-out both; mix-blend-mode: multiply; }
+
+/* Stamps, by tier */
+@keyframes stamp-big {
+  0% { transform: scale(3) rotate(-14deg); opacity: 0; }
+  45% { transform: scale(0.88) rotate(-2deg); opacity: 1; }
+  65% { transform: scale(1.08) rotate(-5deg); }
+  100% { transform: scale(1) rotate(-4deg); opacity: 1; }
+}
+@keyframes stamp-legend {
+  0% { transform: scale(5) rotate(-24deg); opacity: 0; }
+  35% { transform: scale(0.82) rotate(2deg); opacity: 1; }
+  52% { transform: scale(1.16) rotate(-7deg); }
+  70% { transform: scale(0.96) rotate(-3deg); }
+  100% { transform: scale(1) rotate(-5deg); opacity: 1; }
+}
+@keyframes stamp-bad {
+  0% { transform: translateY(-18px) rotate(2deg); opacity: 0; }
+  100% { transform: translateY(0) rotate(2deg); opacity: 1; }
+}
+@keyframes stamp-settle {
+  to { transform: scale(0.62) rotate(-3deg) translateY(-40%); opacity: 0.88; }
+}
+/* A pair on the dice: the callout pops in under the total */
+@keyframes callout {
+  0% { transform: scale(0.3) rotate(-12deg); opacity: 0; }
+  55% { transform: scale(1.18) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-2deg); opacity: 1; }
+}
+.animate-callout { animation: callout 0.38s cubic-bezier(0.2, 0.8, 0.3, 1.3) 0.06s both; }
+
+.animate-stamp-big { animation: stamp-big 0.55s cubic-bezier(0.2, 0.8, 0.3, 1.2) both; }
+.animate-stamp-legend { animation: stamp-legend 0.8s cubic-bezier(0.2, 0.8, 0.3, 1.2) both; }
+.animate-stamp-bad { animation: stamp-bad 0.3s ease-out both; }
+.stamp-settled { animation: stamp-settle 0.35s ease-in both; }
+
+@keyframes legend-throb {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+.animate-legend-throb { animation: legend-throb 0.5s ease-in-out 0.8s 4; }
+
+/* Starburst rays behind a big stamp */
+@keyframes burst-spin {
+  from { transform: translate(-50%, -50%) rotate(0deg) scale(0.2); opacity: 0; }
+  12% { opacity: 1; }
+  30% { transform: translate(-50%, -50%) rotate(25deg) scale(1); }
+  to { transform: translate(-50%, -50%) rotate(110deg) scale(1.05); opacity: 1; }
+}
+.animate-burst-spin { animation: burst-spin 3.2s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+
+/* Dice reel: the landing knock */
+@keyframes reel-land {
+  0% { transform: scale(1, 1); }
+  30% { transform: scale(1.16, 0.84) translateY(3px); }
+  60% { transform: scale(0.94, 1.06) translateY(-2px); }
+  100% { transform: scale(1, 1); }
+}
+.animate-reel-land { animation: reel-land 0.28s ease-out both; }
+
+@keyframes reel-hop {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  25% { transform: translateY(-5px) rotate(-6deg); }
+  75% { transform: translateY(-3px) rotate(5deg); }
+}
+.animate-reel-hop { animation: reel-hop 0.22s ease-in-out infinite; }
+
+@keyframes tease-glow {
+  0%, 100% { box-shadow: 4px 4px 0 var(--color-pink), 0 0 0 0 var(--color-yellow); }
+  50% { box-shadow: 4px 4px 0 var(--color-pink), 0 0 0 6px var(--color-yellow); }
+}
+.animate-tease { animation: tease-glow 0.18s linear infinite; }
+
+/* Dice thrown onto the field, and back to the dock */
+@keyframes stage-in {
+  0% { transform: translate(-50%, 160%) scale(0.4) rotate(-30deg); opacity: 0; }
+  60% { transform: translate(-50%, -58%) scale(1.06) rotate(4deg); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1) rotate(0); opacity: 1; }
+}
+.animate-stage-in { animation: stage-in 0.32s cubic-bezier(0.2, 0.8, 0.3, 1.1) both; }
+
+@keyframes total-pop {
+  0% { transform: scale(0) rotate(-20deg); }
+  60% { transform: scale(1.3) rotate(6deg); }
+  100% { transform: scale(1) rotate(-4deg); }
+}
+.animate-total-pop { animation: total-pop 0.26s cubic-bezier(0.2, 0.8, 0.3, 1.3) both; }
+
+/* The Roll button breathes when it's your turn (GAME-FEEL P4) */
+@keyframes breathe {
+  0%, 100% { transform: translate(0, 0); box-shadow: 4px 4px 0 var(--plate); }
+  50% { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--plate); }
+}
+.animate-breathe { animation: breathe 1.4s ease-in-out infinite; }
+@keyframes nudge {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(-3deg) scale(1.04); }
+  30% { transform: rotate(3deg) scale(1.04); }
+  45% { transform: rotate(-2deg); }
+  60% { transform: rotate(1deg); }
+}
+.animate-nudge { animation: nudge 0.7s ease-in-out 2; }
+@keyframes hot-pulse {
+  0%, 100% { box-shadow: 4px 4px 0 var(--plate), 0 0 0 0 var(--color-pink); }
+  50% { box-shadow: 4px 4px 0 var(--plate), 0 0 0 5px var(--color-pink); }
+}
+.animate-hot { animation: hot-pulse 0.7s ease-in-out infinite; }
+
+/* Inning bumper: a printed band wipes across */
+@keyframes bumper {
+  0% { transform: translateX(-110%) skewX(-8deg); }
+  18% { transform: translateX(2%) skewX(-8deg); }
+  24% { transform: translateX(0) skewX(-8deg); }
+  82% { transform: translateX(0) skewX(-8deg); }
+  100% { transform: translateX(115%) skewX(-8deg); }
+}
+.animate-bumper { animation: bumper var(--bumper-ms, 1.7s) cubic-bezier(0.5, 0, 0.3, 1) both; }
+
+/* Tension banner and the score flipping */
+@keyframes tension-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+.animate-tension { animation: tension-pulse 0.85s ease-in-out infinite; }
+@keyframes flip {
+  0% { transform: rotateX(90deg) scale(1.3); color: var(--color-pink); }
+  60% { transform: rotateX(-10deg) scale(1.3); color: var(--color-pink); }
+  100% { transform: rotateX(0) scale(1); }
+}
+.animate-flip { display: inline-block; animation: flip 0.45s ease-out both; }
+@keyframes out-pop {
+  0% { transform: scale(2.2); }
+  100% { transform: scale(1); }
+}
+.animate-out-pop { animation: out-pop 0.3s cubic-bezier(0.2, 0.8, 0.3, 1.3) both; }
+@keyframes walk-up {
+  from { transform: translateX(-24px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.animate-walk-up { animation: walk-up 0.35s cubic-bezier(0.2, 0.8, 0.3, 1.2) both; }
+@keyframes meter-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.animate-meter-blink { animation: meter-blink 0.5s steps(1) infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
