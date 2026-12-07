@@ -29,6 +29,7 @@ export const CUE_IDS = [
   'crowd.ohh',
   'crowd.letsGo',
   // Organ
+  'organ.playBall',
   'organ.charge',
   'organ.stab',
   'organ.walkup',

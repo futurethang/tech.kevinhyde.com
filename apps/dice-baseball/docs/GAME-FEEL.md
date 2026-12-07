@@ -40,6 +40,13 @@ loudness change.
 | **4. Reveal** | The outcome lands on the field: ball flight, runners, stamp, sound, particles, all scaled by tier. | Full show | Highlight cut |
 | **5. Pay-out & settle** | Runs fly to the scoreboard one at a time, each with a rising chime, and the numbers flip. Meters move. The next batter walks up. The Roll button breathes. | | |
 
+**The opener.** Before the first pitch of a game, the stage gets its own
+moment: a "★ Play ball! ★" card billing the visitors at the home side, an
+organ fanfare (`organ.playBall`), the call, and a cheer. It holds the field like
+a show, so the CPU (or a play that arrives from the other phone) waits until it
+clears, and a tap on the field skips it. A game picked up mid-way gets no
+opener.
+
 **Rules**
 
 - **P1. Never dead air.** From the press to the settle, something moves or
@@ -181,7 +188,8 @@ The juice exaggerates feelings. It never lies about facts.
   back to back at catch-up speed.
 - **R3. One control for sound.** The speaker button cycles **All** (sounds and
   announcer) → **Sounds** (no voice) → **Off**. The choice is remembered.
-  Audio starts on the first tap, as browsers require.
+  Audio starts on the first tap, as browsers require. The tap that starts a
+  game counts, so the opener can be heard; after a reload it plays silent.
 - **R4. Reduced motion.** With `prefers-reduced-motion`, there's no shake,
   flash, confetti or reel blur. Stamps fade in, dice switch faces, and all
   sound stays.
@@ -254,6 +262,7 @@ Reveal-to-settle, at normal speed for your own roll. Opponent rolls are ×0.75;
 | Tier 2 show | 2100 ms |
 | Tier 3 show | 3200 ms |
 | Tier 4 show | 4500 ms |
+| Opener ("Play ball!") | 2400 ms |
 | Inning bumper | 1700 ms |
 | Run token flight, each | 450 ms, staggered by 220 ms |
 
@@ -290,6 +299,15 @@ The more common the moment, the subtler the buzz. Android only:
 
 Newest first. Record the *why*, so later sessions don't undo a choice by
 accident.
+
+- **2026-12-07: The first pitch gets an opener.** The game used to start cold:
+  the CPU's reels spun half a second after the board appeared, before the
+  player knew where to look. A slot machine announces the session before the
+  first pull. "Play ball!" sets the stage, tells you who is home, and
+  starts the crowd. It has its own original fanfare rather than "Charge!",
+  because Charge is earned (a full crowd meter) and must stay a reward. It is
+  derived from the state (first inning, nobody out, on or across, both lineups
+  at the top), so a reconnect mid-game never replays it.
 
 - **2026-12-07: A 1-2-3 inning is a defensive win of its own.** "Side retired"
   read the same whether the opponent loaded the bases or went down in order.

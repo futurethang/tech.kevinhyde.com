@@ -182,6 +182,13 @@ so record them at a neutral pitch, ideally C or G.
 
 ## Organ
 
+### `organ.playBall`
+
+- **When:** The first pitch of a game, under the "Play ball!" card.
+- **Brief:** The doors open: a bright ballpark organ fanfare, three punchy chords and a climb to a big held major chord. Says "here we go", not "we won".
+- **Length:** 2–2.5 s
+- **Prompt:** "Bright ballpark organ fanfare to start a baseball game, three punchy chords then a quick climb to a big sustained major chord, tonewheel organ, stadium reverb, original melody"
+
 ### `organ.charge`
 
 - **When:** After home runs, and on your wind-up when the crowd meter is full.

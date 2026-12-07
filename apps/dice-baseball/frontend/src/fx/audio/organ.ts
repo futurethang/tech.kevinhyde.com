@@ -91,6 +91,29 @@ export function phrase(kit: Kit, dest: AudioNode, t: number, steps: Step[], beat
   return at;
 }
 
+/** The first pitch: an original fanfare, three hits and a climb to the big chord */
+export function playBall(kit: Kit, dest: AudioNode, t: number, level = 1): number {
+  return phrase(
+    kit,
+    dest,
+    t,
+    [
+      [['C4', 'E4', 'G4'], 0.75, 0.3],
+      [['C4', 'E4', 'G4'], 0.75, 0.3],
+      [['C4', 'E4', 'G4'], 1, 0.2],
+      ['rest', 0.5],
+      [['D4', 'F4', 'A4'], 0.75],
+      [['E4', 'G4', 'B4'], 0.75],
+      ['G4', 0.5],
+      ['C5', 0.5],
+      ['E5', 0.5],
+      [['G5', 'E5', 'C5', 'C4'], 4, 0.03],
+    ],
+    0.15,
+    0.24 * level
+  );
+}
+
 /** "Charge!": the bugle call every ballpark organ plays */
 export function charge(kit: Kit, dest: AudioNode, t: number, level = 1): number {
   return phrase(

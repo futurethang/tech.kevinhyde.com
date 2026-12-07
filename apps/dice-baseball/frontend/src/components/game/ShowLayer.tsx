@@ -107,6 +107,7 @@ export function InningBumper() {
   const bumper = useShowStore((s) => s.bumper);
   const ms = useShowStore((s) => s.bumperMs);
   if (!bumper) return null;
+  const mark = bumper.opener ? '★' : bumper.stretch ? '♪' : null;
   return (
     <div className="absolute inset-x-0 top-[38%] z-30 pointer-events-none overflow-hidden py-4" data-testid="inning-bumper">
       <div
@@ -118,12 +119,12 @@ export function InningBumper() {
           } as CSSProperties
         }
       >
-        <p className="font-varsity text-3xl text-[var(--color-yellow)]" style={{ textTransform: 'none' }}>
-          {bumper.stretch && <span aria-hidden>♪ </span>}
+        <p className={`font-varsity text-[var(--color-yellow)] ${bumper.opener ? 'text-4xl' : 'text-3xl'}`} style={{ textTransform: 'none' }}>
+          {mark && <span aria-hidden>{mark} </span>}
           {bumper.title}
-          {bumper.stretch && <span aria-hidden> ♪</span>}
+          {mark && <span aria-hidden> {mark}</span>}
         </p>
-        <p className="mt-1 font-cond font-extrabold uppercase tracking-[0.12em] text-lg">{bumper.sub}</p>
+        <p className="mt-1 font-cond font-extrabold uppercase tracking-[0.12em] text-lg text-balance">{bumper.sub}</p>
       </div>
     </div>
   );

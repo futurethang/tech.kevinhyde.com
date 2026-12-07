@@ -80,6 +80,8 @@ const MOMENTS: Moment[] = [
     prev: linescore([[0, 1], [1, 0], [0, 1], [0, 0], [1, 0], [0, 1], [0, 0]], { isTopOfInning: true, outs: 2, bases: [true, true, true] }) },
   { id: 'stretch', label: 'Seventh-inning stretch', group: 'They bat', outcome: 'groundOut', dice: [3, 2], batter: 'Josh Naylor',
     prev: linescore([[0, 0], [1, 0], [0, 1], [0, 0], [0, 2], [0, 0], [0, 0]], { isTopOfInning: true, outs: 2 }) },
+  { id: 'oneTwoThree', label: '1-2-3 inning', group: 'They bat', outcome: 'strikeout', dice: [2, 2], batter: 'J.P. Crawford',
+    prev: linescore([[0, 1], [0, 0], [0, 0]], { isTopOfInning: true, outs: 2 }) },
   { id: 'side', label: 'Side retired', group: 'They bat', outcome: 'flyOut', dice: [3, 3], batter: 'Julio Rodríguez',
     prev: linescore([[0, 0], [0, 0]], { isTopOfInning: true, outs: 2, bases: [false, true, false] }) },
   { id: 'theirHomer', label: 'Their homer', group: 'They bat', outcome: 'homeRun', dice: [6, 6], batter: 'Cal Raleigh',
@@ -175,6 +177,14 @@ export function Lab() {
     }, LATENCY_MS);
   }
 
+  /** The first pitch of a game, then back to the chosen moment */
+  function playBall() {
+    if (useShowStore.getState().busy) return;
+    useShowStore.getState().syncDisplay(simState({ inning: 1, isTopOfInning: true, outs: 0, bases: [false, false, false], scores: [0, 0], inningScores: [], currentBatterIndex: 0, lineupIndex: [0, 0] }));
+    ran.current = true;
+    useShowStore.getState().playBall();
+  }
+
   function theirAtBat() {
     if (useShowStore.getState().busy) return;
     audio.unlock();
@@ -253,6 +263,9 @@ export function Lab() {
             </div>
           ))}
           <div className="mt-4 flex flex-wrap gap-2">
+            <Chip active={false} onClick={() => !busy && playBall()} testId="lab-play-ball">
+              Play ball! (the opener)
+            </Chip>
             <Chip active={hype >= 100} onClick={() => useShowStore.setState({ hype: 100 })} testId="lab-fill-crowd">
               Fill the crowd (Charge! on your wind-up)
             </Chip>

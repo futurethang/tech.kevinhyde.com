@@ -96,6 +96,8 @@ export interface Bumper {
   sub: string;
   /** Plays "Take Me Out to the Ball Game" */
   stretch?: boolean;
+  /** The first pitch: "Play ball!" */
+  opener?: boolean;
 }
 
 export interface Show {

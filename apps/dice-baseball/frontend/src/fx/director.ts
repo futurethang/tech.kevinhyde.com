@@ -104,6 +104,32 @@ export function diceCallout([a, b]: [number, number]): string | null {
   return 'Doubles!';
 }
 
+/** How long the "Play ball!" card holds, in ms (GAME-FEEL §1, the opener) */
+export const OPENER_MS = 2400;
+
+/**
+ * Nobody has batted yet. Every play makes an out, puts a runner on or scores,
+ * so a clean first inning with the leadoff man up means the first pitch.
+ */
+export function isFirstPitch(state: GameState | null): boolean {
+  if (!state || state.isGameOver) return false;
+  const lineupsUntouched = state.lineupIndex ? state.lineupIndex[0] === 0 && state.lineupIndex[1] === 0 : state.currentBatterIndex === 0;
+  return (
+    state.inning === 1 &&
+    state.isTopOfInning &&
+    state.outs === 0 &&
+    state.scores[0] === 0 &&
+    state.scores[1] === 0 &&
+    !state.bases.some(Boolean) &&
+    lineupsUntouched
+  );
+}
+
+/** The card for the first pitch: visitors first, as a ballpark says it */
+export function openerBumper(teamNames: [string, string]): Bumper {
+  return { title: 'Play ball!', sub: `${teamNames[0]} at ${teamNames[1]}`, opener: true };
+}
+
 export function ordinal(n: number): string {
   const suffix = n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th';
   return `${n}${suffix}`;

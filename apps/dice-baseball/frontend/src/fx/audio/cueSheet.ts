@@ -135,6 +135,12 @@ export const CUE_SHEET: Record<CueId, CueBrief> = {
     length: '2.5–3.5 s',
     prompt: "Baseball stadium crowd chanting let's go followed by the clap-clap clap-clap-clap pattern, rhythmic, energetic",
   },
+  'organ.playBall': {
+    when: 'The first pitch of a game, under the "Play ball!" card.',
+    brief: 'The doors open: a bright ballpark organ fanfare, three punchy chords and a climb to a big held major chord. Says "here we go", not "we won".',
+    length: '2–2.5 s',
+    prompt: 'Bright ballpark organ fanfare to start a baseball game, three punchy chords then a quick climb to a big sustained major chord, tonewheel organ, stadium reverb, original melody',
+  },
   'organ.charge': {
     when: 'After home runs, and on your wind-up when the crowd meter is full.',
     brief: 'The ballpark "Charge!" bugle call on a tonewheel organ: G-C-E-G … E-G!, then the crowd shouts "Charge!". Public domain.',

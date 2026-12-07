@@ -248,6 +248,7 @@ export const RECIPES: Record<CueId, Recipe> = {
   'crowd.letsGo': { group: 'crowd', reverb: 0.35, long: true, play: (kit, dest, t, { gain: g }) => crowd.letsGo(kit, dest, t, g) },
 
   // ---------------- Organ ----------------
+  'organ.playBall': { group: 'music', reverb: 0.45, long: true, play: (kit, dest, t, { gain: g }) => void organ.playBall(kit, dest, t, g) },
   'organ.charge': {
     group: 'music',
     reverb: 0.4,

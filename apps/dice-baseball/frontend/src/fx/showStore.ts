@@ -12,7 +12,7 @@ import type { GameState } from '../types';
 import type { RollResultEvent } from '../types/contracts/index.js';
 import { audio } from './audio/engine';
 import { basesAfter } from './bases';
-import { DIE_LOCK_GAP_MS, diceCallout, MIN_SPIN_MS, PENTATONIC, planShow, type BatterLine } from './director';
+import { DIE_LOCK_GAP_MS, diceCallout, isFirstPitch, MIN_SPIN_MS, OPENER_MS, openerBumper, PENTATONIC, planShow, type BatterLine } from './director';
 import { buzz, HAPTIC } from './haptics';
 import { fxTimeScale, prefersReducedMotion } from './settings';
 import { tensionFor } from './tension';
@@ -109,6 +109,8 @@ interface ShowStore {
   launch: (pace: Pace) => void;
   abort: () => void;
   enqueue: (result: RollResultEvent) => void;
+  /** The first pitch: the "Play ball!" card, fanfare and call. init runs it for a new game. */
+  playBall: () => void;
   skip: () => void;
   reset: () => void;
 }
@@ -418,25 +420,26 @@ export const useShowStore = create<ShowStore>((set, get) => {
     });
   }
 
-  function afterShow(show: Show): void {
-    const { display, hype, viewerSide, lines } = get();
-    audio.setBed(bedLevel(display, hype));
+  /** Walk-up: the PA introduces your leadoff man and anyone swinging a hot bat */
+  function walkUp(leadoff: boolean): void {
+    const { display, viewerSide, lines } = get();
+    if (queue.length || !display || display.isGameOver || !batterFor) return;
+    const battingSide: Side = display.isTopOfInning ? 0 : 1;
+    const next = batterFor(display);
+    if (battingSide !== viewerSide || !next) return;
+    const line = lines[next];
+    const hot = line && line.h >= 2 ? `${line.h} for ${line.ab} today` : null;
+    if (!leadoff && !hot) return;
+    at(250, () => {
+      audio.play('organ.walkup', { gain: 0.6 });
+      speak(walkUpCall(next, hot), 'pa');
+    });
+  }
 
-    // Walk-up: the PA introduces your leadoff man and anyone swinging a hot bat
-    if (!queue.length && display && !display.isGameOver && batterFor) {
-      const battingSide: Side = display.isTopOfInning ? 0 : 1;
-      const next = batterFor(display);
-      if (battingSide === viewerSide && next) {
-        const line = lines[next];
-        const hot = line && line.h >= 2 ? `${line.h} for ${line.ab} today` : null;
-        if (show.halfInningEnded || hot) {
-          at(250, () => {
-            audio.play('organ.walkup', { gain: 0.6 });
-            speak(walkUpCall(next, hot), 'pa');
-          });
-        }
-      }
-    }
+  function afterShow(show: Show): void {
+    const { display, hype } = get();
+    audio.setBed(bedLevel(display, hype));
+    walkUp(show.halfInningEnded);
     runNext();
   }
 
@@ -487,6 +490,26 @@ export const useShowStore = create<ShowStore>((set, get) => {
         teamNames,
       });
       audio.startBed(bedLevel(state, 25));
+      if (isFirstPitch(state)) get().playBall();
+    },
+
+    playBall: () => {
+      if (running || get().busy) return;
+      // Held like a show: a play that lands meanwhile waits its turn in the queue
+      running = true;
+      set({ phase: 'bumper', busy: true, bumper: openerBumper(get().teamNames), bumperMs: OPENER_MS, stamp: null });
+      // The tap that started the game counts as the gesture audio needs (R3)
+      audio.unlock();
+      at(60, () => {
+        audio.play('organ.playBall', { gain: 0.85 });
+        audio.play('crowd.cheer', { gain: 0.6 }, 1300);
+      });
+      at(1000, () => speak({ text: 'Play ball!', excitement: 2 }));
+      at(OPENER_MS, () => {
+        set({ bumper: null });
+        runNext();
+        if (!running) walkUp(true);
+      });
     },
 
     syncDisplay: (state) => {

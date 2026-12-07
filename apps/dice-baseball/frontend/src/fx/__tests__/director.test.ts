@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState, OutcomeType } from '../../types';
 import { basesAfter, maxRunsAtStake, runnerMoves } from '../bases';
-import { diceCallout, momentTags, planShow, teaseChance, tierFor, TIER_BUDGET_MS, type PlanInput } from '../director';
+import { diceCallout, isFirstPitch, momentTags, openerBumper, planShow, teaseChance, tierFor, TIER_BUDGET_MS, type PlanInput } from '../director';
 import { ADVANCE, simPlay, simState, type Bases } from '../sim';
 import { tensionFor } from '../tension';
 import type { Side } from '../types';
@@ -272,5 +272,28 @@ describe('dice callouts', () => {
     expect(diceCallout([6, 6])).toBe('Boxcars!');
     expect(diceCallout([3, 3])).toBe('Doubles!');
     expect(diceCallout([3, 4])).toBeNull();
+  });
+});
+
+describe('the opener', () => {
+  const fresh = state({ inning: 1, isTopOfInning: true, currentBatterIndex: 0, lineupIndex: [0, 0], inningScores: [] });
+
+  it('knows the first pitch', () => {
+    expect(isFirstPitch(fresh)).toBe(true);
+    // An older state without lineup positions falls back to the batter index
+    expect(isFirstPitch({ ...fresh, lineupIndex: undefined })).toBe(true);
+  });
+  it('is gone once anybody has batted', () => {
+    // Every first play leaves a mark: an out, a runner, a run, or the lineup moving on
+    for (const outcome of ['strikeout', 'walk', 'single', 'homeRun'] as OutcomeType[]) {
+      expect(isFirstPitch(play(fresh, outcome).newState)).toBe(false);
+    }
+    expect(isFirstPitch({ ...fresh, lineupIndex: [1, 0] })).toBe(false);
+    expect(isFirstPitch({ ...fresh, isTopOfInning: false })).toBe(false);
+    expect(isFirstPitch({ ...fresh, isGameOver: true })).toBe(false);
+    expect(isFirstPitch(null)).toBe(false);
+  });
+  it('bills the visitors first', () => {
+    expect(openerBumper(['Mariners', 'Yankees'])).toEqual({ title: 'Play ball!', sub: 'Mariners at Yankees', opener: true });
   });
 });
