@@ -18,9 +18,10 @@ export type Perspective = 'offense' | 'defense';
 /** How fast the show runs: your own roll, the opponent's, CPU on fast, catching up */
 export type Pace = 'mine' | 'theirs' | 'fast' | 'catchup';
 
+/** "theirs" plays at full length: the other side's at-bats get their moment too (GAME-FEEL R2) */
 export const PACE_SCALE: Record<Pace, number> = {
   mine: 1,
-  theirs: 0.75,
+  theirs: 1,
   fast: 0.35,
   catchup: 0.5,
 };

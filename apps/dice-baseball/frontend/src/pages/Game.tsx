@@ -6,8 +6,9 @@
  * show store holds what the screen shows while that happens; the game store
  * keeps the server's truth.
  *
- * Against the computer the CPU's at-bats roll themselves, one show at a time;
- * "Fast" runs them as quick highlight cuts.
+ * Against the computer the CPU's at-bats roll themselves, one show at a time,
+ * with a breath between them; a tap on the field moves things along (GAME-FEEL
+ * R1, R2). "Fast" runs them as quick highlight cuts.
  */
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -15,7 +16,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { ButtonLink, ConfirmDialog } from '../components/common';
 import { DicePair } from '../components/riso';
-import { Ballpark, FxOverlay, GameOver, ReelPair, RollButton, SoundToggle } from '../components/game';
+import { Ballpark, FxOverlay, GameOver, Matchup, ReelPair, RollButton, SoundToggle } from '../components/game';
 import { usePressSlip } from '../fx/usePressSlip';
 import { useQuickRoll } from '../fx/useQuickRoll';
 import { useGameStore } from '../stores/gameStore';
@@ -25,29 +26,20 @@ import { batterNameFor, useGameDerivedState } from '../hooks/useGameDerivedState
 import { useShowStore } from '../fx/showStore';
 import { audio } from '../fx/audio/engine';
 import { ordinal } from '../fx/director';
+import { fxTimeScale } from '../fx/settings';
 import * as api from '../services/api';
-import { CPU_USER_ID, type Game as GameType, type MLBPlayer } from '../types';
+import { CPU_USER_ID, type Game as GameType } from '../types';
 
-/** A breath between the CPU's at-bats, on top of each show */
-const CPU_GAP_MS = { normal: 550, fast: 120 };
+/** A breath between the CPU's at-bats, on top of each show (GAME-FEEL R2, §10) */
+const CPU_GAP_MS = { normal: 1400, fast: 120 };
+/** The automation clock applies to the breath too (GAME-FEEL §10) */
+const TIME_SCALE = fxTimeScale();
 
 function teamLabel(game: GameType | null, side: 'home' | 'visitor'): string {
   if (!game) return side === 'home' ? 'Home' : 'Visitor';
   const team = side === 'home' ? game.homeTeam : game.visitorTeam;
   const name = team?.name ?? (side === 'home' ? 'Home' : 'Visitor');
   return side === 'visitor' && game.visitorUserId === CPU_USER_ID ? `CPU ${name}` : name;
-}
-
-function batterLine(player: MLBPlayer | null): string {
-  const b = player?.battingStats;
-  if (!b) return 'League avg';
-  return `${b.avg.toFixed(3).replace(/^0/, '')} AVG · ${b.ops.toFixed(3).replace(/^0/, '')} OPS`;
-}
-
-function pitcherLine(player: MLBPlayer | null): string {
-  const p = player?.pitchingStats;
-  if (!p) return 'League avg';
-  return `${p.era.toFixed(2)} ERA · ${p.whip.toFixed(2)} WHIP`;
 }
 
 export function Game() {
@@ -72,6 +64,8 @@ export function Game() {
   const mainRef = usePressSlip<HTMLElement>();
   const rollRef = useRef(handleRoll);
   const cpuRollRef = useRef(rollForCpu);
+  /** Set while the CPU is between at-bats: take the next one now */
+  const cpuNowRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     rollRef.current = handleRoll;
     cpuRollRef.current = rollForCpu;
@@ -112,15 +106,23 @@ export function Game() {
     };
   }, []);
 
-  // The computer takes its at-bats on its own, one show at a time
+  // The computer takes its at-bats on its own, one show at a time; a tap on
+  // the field skips the breath between them
   useEffect(() => {
     if (!isCpuTurn || isRolling || busy) return;
-    const timer = setTimeout(() => {
+    const go = () => {
+      clearTimeout(timer);
+      if (cpuNowRef.current === go) cpuNowRef.current = null;
       if (useShowStore.getState().busy) return;
       useShowStore.getState().launch(fast ? 'fast' : 'theirs');
       cpuRollRef.current();
-    }, fast ? CPU_GAP_MS.fast : CPU_GAP_MS.normal);
-    return () => clearTimeout(timer);
+    };
+    const timer = setTimeout(go, (fast ? CPU_GAP_MS.fast : CPU_GAP_MS.normal) * TIME_SCALE);
+    cpuNowRef.current = go;
+    return () => {
+      clearTimeout(timer);
+      if (cpuNowRef.current === go) cpuNowRef.current = null;
+    };
   }, [isCpuTurn, isRolling, busy, fast]);
 
   // Space or Enter rolls (a quick shake)
@@ -209,7 +211,6 @@ export function Game() {
   const viewerBatting = !!state && (state.isTopOfInning ? 0 : 1) === viewerSide;
   const waitingOn = isCpuTurn ? `${battingName} batting…` : `Waiting for ${battingName}…`;
   const batterToday = currentBatter ? lines[currentBatter.fullName] : undefined;
-  const hot = !!batterToday && batterToday.h >= 2;
   const outs = state?.outs ?? 0;
 
   return (
@@ -264,41 +265,19 @@ export function Game() {
           visitorName={visitorName}
           homeName={homeName}
           viewerBatting={viewerBatting}
-          batterName={currentBatter?.fullName}
+          onIdleTap={() => cpuNowRef.current?.()}
+          corners={<Matchup batter={currentBatter} pitcher={currentPitcher} today={batterToday} battingInk={battingInk} />}
         />
 
-        {/* Matchup */}
-        <div className="mt-2 grid grid-cols-2 border-[2.5px] border-[var(--color-ink)] bg-[var(--color-paper-light)]">
-          <div className="p-3 border-r-[2.5px] border-[var(--color-ink)] min-w-0">
-            <p className="font-cond font-extrabold uppercase text-xs tracking-[0.15em] flex items-center gap-2" style={{ color: battingInk }}>
-              At bat
-              {hot && (
-                <span className="px-1 bg-[var(--color-pink)] text-[var(--color-ink)] border border-[var(--color-ink)] animate-meter-blink" data-testid="hot-bat">
-                  On fire
-                </span>
-              )}
-            </p>
-            <p key={currentBatter?.fullName} className="font-cond font-extrabold text-xl uppercase leading-tight truncate animate-walk-up" data-testid="game-batter">
-              {currentBatter?.fullName ?? '—'}
-            </p>
-            <p className="text-sm text-[var(--color-ink-soft)] tabular">
-              {batterToday && batterToday.ab > 0
-                ? `${batterToday.h}-for-${batterToday.ab} today${batterToday.hr ? ` · ${batterToday.hr} HR` : ''}`
-                : batterLine(currentBatter)}
-            </p>
-          </div>
-          <div className="p-3 min-w-0">
-            <p className="font-cond font-extrabold uppercase text-xs tracking-[0.15em] text-[var(--color-ink-soft)]">Pitching</p>
-            <p className="font-cond font-extrabold text-xl uppercase leading-tight truncate">{currentPitcher?.fullName ?? '—'}</p>
-            <p className="text-sm text-[var(--color-ink-soft)] tabular">{pitcherLine(currentPitcher)}</p>
-          </div>
-        </div>
-
         {/* Play-by-play from the booth */}
-        <ol className="mt-5 grid gap-2" style={{ overflowAnchor: 'none' }} data-testid="game-play-log" aria-live="polite">
-          {calls.slice(0, 5).map((entry, i) => (
-            <li key={entry.id} className={`flex gap-3 items-baseline ${i === 0 ? 'animate-rise' : 'opacity-70'}`}>
-              <span className="shrink-0 font-cond font-extrabold text-sm uppercase w-10 tabular text-[var(--color-ink-soft)]">
+        {/* Play-by-play from the booth: the latest call leads, big */}
+        <ol className="mt-4 grid gap-1.5" style={{ overflowAnchor: 'none' }} data-testid="game-play-log" aria-live="polite">
+          {calls.slice(0, 6).map((entry, i) => (
+            <li
+              key={entry.id}
+              className={`flex gap-3 items-baseline ${i === 0 ? 'animate-rise text-lg leading-snug' : i < 3 ? 'text-[15px] opacity-75' : 'text-sm opacity-50'}`}
+            >
+              <span className="shrink-0 font-cond font-extrabold text-sm uppercase w-9 tabular text-[var(--color-ink-soft)]">
                 {entry.top ? '▲' : '▼'}
                 {entry.inning}
               </span>
@@ -317,7 +296,12 @@ export function Game() {
         <div className="max-w-xl mx-auto px-4 py-3 flex items-center gap-5">
           <ReelPair size={52} hidden={dice.stage} />
           <div className="flex-1 grid gap-2 min-w-0">
-            <RollButton myTurn={isMyTurn} waitingLabel={waitingOn} onThrow={() => rollRef.current()} />
+            <RollButton
+              myTurn={isMyTurn}
+              waitingLabel={waitingOn}
+              waitingHint={isCpuTurn ? 'Tap the field to skip' : undefined}
+              onThrow={() => rollRef.current()}
+            />
             {isCpuGame && (
               <button
                 type="button"

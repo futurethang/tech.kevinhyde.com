@@ -12,7 +12,7 @@ import type { GameState } from '../types';
 import type { RollResultEvent } from '../types/contracts/index.js';
 import { audio } from './audio/engine';
 import { basesAfter } from './bases';
-import { DIE_LOCK_GAP_MS, diceCallout, isFirstPitch, MIN_SPIN_MS, OPENER_MS, openerBumper, PENTATONIC, planShow, type BatterLine } from './director';
+import { BUMPER_MS, DIE_LOCK_GAP_MS, diceCallout, isFirstPitch, MIN_SPIN_MS, OPENER_MS, openerBumper, PENTATONIC, planShow, type BatterLine } from './director';
 import { buzz, HAPTIC } from './haptics';
 import { fxTimeScale, prefersReducedMotion } from './settings';
 import { tensionFor } from './tension';
@@ -128,6 +128,10 @@ let pendingPace: Pace | null = null;
 let queue: Show[] = [];
 let tail: GameState | null = null;
 let running = false;
+/** The show whose reels are spinning, before its reveal makes it `current` */
+let onDeck: Show | null = null;
+/** The field was tapped while the reels waited on the server: skip once it answers */
+let skipPending = false;
 let batterFor: ((state: GameState) => string | null) | null = null;
 
 /** Read once: the automation clock (GAME-FEEL §10), 1 for every player */
@@ -249,6 +253,12 @@ export const useShowStore = create<ShowStore>((set, get) => {
       return;
     }
     running = true;
+    onDeck = show;
+    if (skipPending) {
+      skipPending = false;
+      get().skip();
+      return;
+    }
     if (get().phase !== 'spin') startSpin(show.pace, false);
     const minSpin = show.pace === 'mine' ? MIN_SPIN_MS.mine : MIN_SPIN_MS.theirs * PACE_SCALE[show.pace] * 1.5;
     // In show time: at() applies the automation clock to whatever is left
@@ -391,6 +401,7 @@ export const useShowStore = create<ShowStore>((set, get) => {
   }
 
   function settle(show: Show): void {
+    onDeck = null;
     set({ stamp: get().stamp ? { ...get().stamp!, settled: true } : null, current: null });
     if (show.bumper || show.gameOver) {
       runBumper(show);
@@ -408,7 +419,7 @@ export const useShowStore = create<ShowStore>((set, get) => {
       afterShow(show);
       return;
     }
-    const hold = (show.bumper.stretch ? 3200 : 1700) * scale;
+    const hold = (show.bumper.stretch ? BUMPER_MS.stretch : BUMPER_MS.inning) * scale;
     set({ phase: 'bumper', bumper: show.bumper, bumperMs: hold });
     audio.play(show.bumper.stretch ? 'organ.stretch' : 'organ.inning', { gain: 0.8 });
     const nextSide: Side = show.next.isTopOfInning ? 0 : 1;
@@ -452,7 +463,7 @@ export const useShowStore = create<ShowStore>((set, get) => {
     stamp: null,
     burst: null,
     bumper: null,
-    bumperMs: 1700,
+    bumperMs: BUMPER_MS.inning,
     tokens: [],
     calls: [],
     hype: 25,
@@ -468,6 +479,8 @@ export const useShowStore = create<ShowStore>((set, get) => {
       stopSpinTicks();
       queue = [];
       running = false;
+      onDeck = null;
+      skipPending = false;
       pendingPace = null;
       tail = state;
       batterFor = resolver ?? null;
@@ -552,6 +565,7 @@ export const useShowStore = create<ShowStore>((set, get) => {
       stopRattle();
       stopSpinTicks();
       pendingPace = null;
+      skipPending = false;
       if (running) return;
       const { dice } = get();
       set({ phase: 'idle', busy: false, dice: { ...dice, spinning: [false, false], stage: false, teaseMs: null } });
@@ -580,15 +594,21 @@ export const useShowStore = create<ShowStore>((set, get) => {
 
     skip: () => {
       const { phase } = get();
-      if (phase !== 'stop' && phase !== 'reveal' && phase !== 'bumper') return;
+      // Reels spinning, the server hasn't answered: skip as soon as it does
+      if (phase === 'spin' && !running) {
+        skipPending = true;
+        return;
+      }
+      if (phase !== 'spin' && phase !== 'stop' && phase !== 'reveal' && phase !== 'bumper') return;
       clearTimers();
       stopSpinTicks();
       audio.cutLong();
       hush();
-      const current = get().current;
+      const current = get().current ?? onDeck;
       const all = [...(current ? [current] : []), ...queue];
       queue = [];
       running = false;
+      onDeck = null;
       const last = all[all.length - 1];
       // Everything not yet counted gets counted, then the screen snaps to the truth
       for (const show of all) {
@@ -615,6 +635,8 @@ export const useShowStore = create<ShowStore>((set, get) => {
       stopSpinTicks();
       queue = [];
       running = false;
+      onDeck = null;
+      skipPending = false;
       pendingPace = null;
       tail = null;
       batterFor = null;

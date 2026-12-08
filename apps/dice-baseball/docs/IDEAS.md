@@ -82,30 +82,9 @@ Rule out anything that treats the two sides differently:
    and its reward.
 2. Prototype one in the FX Lab (`/lab`) and play-test it.
 
-### 3. Slow the CPU down, and let a tap move things along
+### 3. Slow the CPU down, and let a tap move things along — done
 
-> Even in Normal mode the CPU speed feels rushed. It even feels rushed between
-> each at bat and inning and other game events. Lets milk those a little more
-> but allow a tap to zip through them to the next action.
-
-**Kind:** Quick change.
-
-**Today:**
-- CPU and opponent shows run at 75% of full length (GAME-FEEL R2).
-- The pause between CPU at-bats is 550 ms (`CPU_GAP_MS` in `pages/Game.tsx`).
-- The inning bumper lasts 1700 ms (GAME-FEEL §10).
-- A tap on the field skips a show or a bumper. It doesn't skip the pause
-  between at-bats.
-
-**Proposal:**
-- On Normal, play the CPU's shows at full length.
-- Give the pause between at-bats about 1.2–1.5 s, and let the bumpers linger
-  longer.
-- Make a tap skip the pause as well, so it always jumps to the next action.
-- Leave Fast as it is.
-- Update R2 and §10, and log the decision.
-
-**Open:** the exact numbers. Tune them in the Lab.
+Done 2026-12-08. See the `GAME-FEEL.md` decision log and rules R1 and R2.
 
 ### 4. Research session: the best possible game audio
 
@@ -153,28 +132,10 @@ generation prompt each, so options can be scored cue by cue.
 - Does the amount scale with the reward tier, or with the player's star power?
 - Where do the stands fit on a phone screen?
 
-### 6. Move the batter and pitcher cards beside the diamond
+### 6. Move the batter and pitcher cards beside the diamond — done
 
-> If we move the batter/pitcher info into the empty space we can bump up the
-> play by play or have room for other UI.
-
-An annotated screenshot shows where:
-- the **At bat** card goes in the empty space left of the infield
-- the **Pitching** card goes in the empty space right of the infield
-
-**Kind:** Quick change (layout).
-
-**Gains:** the row under the field is freed. The play-by-play can grow from
-one line to several recent plays, or the row can hold new UI, such as earnings
-or a mini-game tray.
-
-**Check:**
-- On narrow phones (360 px) the side spaces are small, so the cards need a
-  compact form: a name and one stat.
-- They mustn't cover the runners at first and third, the ball's flight, or the
-  outcome stamp.
-
-**Open:** what goes in the freed row.
+Done 2026-12-08: the cards sit in foul ground and the play-by-play moved up
+under the field. See the `GAME-FEEL.md` decision log.
 
 ---
 

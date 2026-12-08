@@ -182,10 +182,14 @@ The juice exaggerates feelings. It never lies about facts.
 ## 7. Respect the player
 
 - **R1. Skippable.** A tap on the field during a show jumps straight to the
-  settled state. Roll stays Roll: it never doubles as skip.
-- **R2. Opponent rolls are highlight cuts.** CPU and opponent plays run at
-  about 75% speed (35% on "Fast"). If several plays arrive at once, they run
-  back to back at catch-up speed.
+  settled state. That includes the spin: the play settles the moment the
+  server answers. Between the CPU's at-bats, the same tap starts the next one
+  now. Roll stays Roll: it never doubles as skip.
+- **R2. The other side gets its moment too.** On "Normal", CPU and opponent
+  plays run at full length, with a 1.4 s breath between the CPU's at-bats.
+  "Fast" turns them into highlight cuts at 35% speed with a short breath. If
+  several plays arrive at once, they run back to back at catch-up speed. Long
+  waits are fixed with the tap (R1), not by rushing everyone.
 - **R3. One control for sound.** The speaker button cycles **All** (sounds and
   announcer) → **Sounds** (no voice) → **Off**. The choice is remembered.
   Audio starts on the first tap, as browsers require. The tap that starts a
@@ -241,6 +245,10 @@ The game is a risograph print. Effects stay inside that world:
   land there.
 - **Flash** is a flood of spot ink laid over the page with `multiply`, like a
   second pass through the press.
+- **The matchup sits in foul ground.** The batter's card is off third, the
+  pitcher's off first, sized to the field so they clear the infield on a
+  360 px phone. Shows draw over them. The play-by-play sits right under the
+  field, latest call biggest.
 - **Stamps** are the outcome words, slammed on at an angle. A stamp is never
   wider than the field: long headlines ("Grand slam!") shrink to fit rather
   than run off the edge.
@@ -248,8 +256,9 @@ The game is a risograph print. Effects stay inside that world:
 
 ## 10. Timing budgets
 
-Reveal-to-settle, at normal speed for your own roll. Opponent rolls are ×0.75;
-"Fast" CPU pace is ×0.35; catch-up is ×0.5.
+Reveal-to-settle, at normal speed for your own roll. Opponent rolls run the
+same length on "Normal" (×1); "Fast" CPU pace is ×0.35; catch-up is ×0.5.
+Bumpers never drop below ×0.55.
 
 | Phase | Budget |
 | --- | --- |
@@ -263,7 +272,9 @@ Reveal-to-settle, at normal speed for your own roll. Opponent rolls are ×0.75;
 | Tier 3 show | 3200 ms |
 | Tier 4 show | 4500 ms |
 | Opener ("Play ball!") | 2400 ms |
-| Inning bumper | 1700 ms |
+| Inning bumper | 2200 ms |
+| Seventh-inning stretch bumper | 3800 ms |
+| Breath between CPU at-bats | 1400 ms ("Fast": 120 ms) |
 | Run token flight, each | 450 ms, staggered by 220 ms |
 
 **Automation clock.** End-to-end tests set `localStorage['dice-baseball:fx-time-scale']`
@@ -299,6 +310,24 @@ The more common the moment, the subtler the buzz. Android only:
 
 Newest first. Record the *why*, so later sessions don't undo a choice by
 accident.
+
+- **2026-12-08: The other side's at-bats play at full length; a tap moves
+  things along.** In play-testing, "Normal" felt rushed: CPU plays at 75% with
+  a 550 ms gap meant its half went by before a result could land, and the
+  inning cards were gone before they were read. A slot machine lets every
+  result breathe, so the CPU's plays now run at full length with a 1.4 s
+  breath between at-bats, and the bumpers hold longer (2.2 s; 3.8 s for the
+  stretch, so "Take Me Out" can be heard). Time is the cost, so the tap pays
+  it back: it now skips the spin (the play settles when the server answers)
+  and the breath (the CPU bats now), as well as the show. "Fast" is unchanged.
+- **2026-12-08: The matchup moves into the field's empty corners.** The
+  matchup row under the field pushed the play-by-play below the dice dock,
+  while the foul ground beside the infield sat empty. The batter's card now
+  sits off third and the pitcher's off first, and the play-by-play moves up
+  under the field: latest call large, the next two smaller, older ones fading.
+  The yellow name tag at home plate went too: with the card beside it, it said
+  the same name twice. The card plays the walk-up animation instead. The FX
+  Lab keeps the tag, since it has no cards.
 
 - **2026-12-07: The first pitch gets an opener.** The game used to start cold:
   the CPU's reels spun half a second after the board appeared, before the

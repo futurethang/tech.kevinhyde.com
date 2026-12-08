@@ -20,11 +20,13 @@ interface RollButtonProps {
   myTurn: boolean;
   /** Label while someone else is up */
   waitingLabel: string;
+  /** Small print under the waiting label, e.g. how to move the CPU along */
+  waitingHint?: string;
   /** Start the turn: called as the dice are thrown */
   onThrow: () => void;
 }
 
-export function RollButton({ myTurn, waitingLabel, onThrow }: RollButtonProps) {
+export function RollButton({ myTurn, waitingLabel, waitingHint, onThrow }: RollButtonProps) {
   const phase = useShowStore((s) => s.phase);
   const display = useShowStore((s) => s.display);
   const windup = useShowStore((s) => s.windup);
@@ -58,11 +60,12 @@ export function RollButton({ myTurn, waitingLabel, onThrow }: RollButtonProps) {
       <button
         type="button"
         disabled
-        className="w-full min-h-[60px] px-4 inline-flex items-center justify-center font-cond font-extrabold uppercase tracking-wide leading-none border-[2.5px] border-[var(--color-ink)] bg-[var(--color-paper-light)] opacity-60"
+        className="w-full min-h-[60px] px-4 inline-flex flex-col items-center justify-center font-cond font-extrabold uppercase tracking-wide leading-none border-[2.5px] border-[var(--color-ink)] bg-[var(--color-paper-light)]"
         style={{ boxShadow: '4px 4px 0 var(--color-blue)' }}
         data-testid="game-roll-button"
       >
-        <span className="truncate text-lg">{waitingLabel}</span>
+        <span className="max-w-full truncate text-lg opacity-60">{waitingLabel}</span>
+        {waitingHint && <span className="mt-1 text-[11px] tracking-[0.18em] text-[var(--color-ink-soft)]">{waitingHint}</span>}
       </button>
     );
   }
@@ -101,7 +104,7 @@ export function RollButton({ myTurn, waitingLabel, onThrow }: RollButtonProps) {
       >
         <span className="text-2xl">{label}</span>
         {ready && <span className="mt-1 text-[11px] tracking-[0.18em] text-[var(--color-ink-soft)]">Hold to shake</span>}
-        {(phase === 'reveal' || phase === 'bumper' || phase === 'stop') && (
+        {(phase === 'spin' || phase === 'reveal' || phase === 'bumper' || phase === 'stop') && (
           <span className="mt-1 text-[11px] tracking-[0.18em] text-[var(--color-ink-soft)]">Tap the field to skip</span>
         )}
       </span>

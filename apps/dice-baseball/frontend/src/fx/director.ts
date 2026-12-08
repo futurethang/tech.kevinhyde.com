@@ -106,6 +106,8 @@ export function diceCallout([a, b]: [number, number]): string | null {
 
 /** How long the "Play ball!" card holds, in ms (GAME-FEEL §1, the opener) */
 export const OPENER_MS = 2400;
+/** How long the card between halves holds, before pace (GAME-FEEL §10) */
+export const BUMPER_MS = { inning: 2200, stretch: 3800 } as const;
 
 /**
  * Nobody has batted yet. Every play makes an out, puts a runner on or scores,
