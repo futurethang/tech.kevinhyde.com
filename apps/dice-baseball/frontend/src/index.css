@@ -445,3 +445,47 @@ button, a, [role='button'] {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ===== MANAGER ===== */
+
+@keyframes call-in {
+  0% { transform: translateY(40px) rotate(-1.5deg) scale(0.96); opacity: 0; }
+  60% { transform: translateY(-6px) rotate(0.4deg) scale(1.01); opacity: 1; }
+  100% { transform: translateY(0) rotate(0) scale(1); }
+}
+
+@keyframes point-pop {
+  0% { transform: translateY(14px) scale(0.7); opacity: 0; }
+  15% { transform: translateY(0) scale(1.08); opacity: 1; }
+  25% { transform: translateY(0) scale(1); }
+  80% { transform: translateY(-10px); opacity: 1; }
+  100% { transform: translateY(-26px); opacity: 0; }
+}
+
+@keyframes bump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.28) rotate(-4deg); }
+  100% { transform: scale(1); }
+}
+
+@keyframes beacon {
+  0%, 100% { box-shadow: 4px 4px 0 var(--color-pink), 0 0 0 0 rgba(255, 72, 176, 0.55); }
+  50% { box-shadow: 4px 4px 0 var(--color-pink), 0 0 0 12px rgba(255, 72, 176, 0); }
+}
+
+@keyframes count-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes flag-wave {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+
+.animate-call-in { animation: call-in 0.42s cubic-bezier(0.2, 0.8, 0.3, 1.1) both; }
+.animate-point-pop { animation: point-pop 1.9s ease-out both; }
+.animate-bump { animation: bump 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.animate-beacon { animation: beacon 1.2s ease-out infinite; }
+.animate-count-fill { animation: count-fill 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) both; transform-origin: left; }
+.animate-flag-wave { animation: flag-wave 2.4s ease-in-out infinite; transform-origin: left center; }

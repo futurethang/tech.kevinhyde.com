@@ -2,7 +2,7 @@
  * API Service - REST API client for Dice Baseball backend
  */
 
-import type { User, Team, Game, MLBPlayer, ApiError, GameTier, PlayRecord, Club, LineupEntry } from '../types';
+import type { User, Team, Game, MLBPlayer, ApiError, GameTier, PlayRecord, Club, LineupEntry, CareerSummary, Grade, UpgradeKey } from '../types';
 import type { AuthResponse as ContractAuthResponse, AuthUser } from '../types/contracts/index.js';
 
 // Same origin by default: Vercel serves the API under /api, and the Vite dev
@@ -289,12 +289,28 @@ export async function createGame(teamId: string, tier: GameTier = 'arcade'): Pro
   });
 }
 
-/** Start a game against the computer; omit the club for a random opponent. */
+/** Start an exhibition against the computer; omit the club for a random opponent. */
 export async function createCpuGame(teamId: string, opponentClubId?: string): Promise<Game> {
   return fetchWithAuth('/games/cpu', {
     method: 'POST',
     body: JSON.stringify({ teamId, opponentClubId }),
   });
+}
+
+/** Start the next game of the pennant chase: the opponent comes from the ladder. */
+export async function createCareerGame(teamId: string): Promise<Game> {
+  return fetchWithAuth('/games/cpu', {
+    method: 'POST',
+    body: JSON.stringify({ teamId, career: true }),
+  });
+}
+
+export async function getCareer(): Promise<CareerSummary> {
+  return fetchWithAuth('/career');
+}
+
+export async function buyUpgrade(key: UpgradeKey): Promise<CareerSummary> {
+  return fetchWithAuth(`/career/upgrades/${key}`, { method: 'POST' });
 }
 
 export async function joinGame(joinCode: string, teamId: string): Promise<Game> {
@@ -318,8 +334,12 @@ export async function forfeitGame(gameId: string): Promise<{ message: string; wi
   });
 }
 
-export async function rollTurn(gameId: string): Promise<{ play: PlayRecord; game: Game }> {
-  return fetchWithAuth(`/games/${gameId}/roll`, { method: 'POST' });
+/** Take a turn. `call` answers the pending manager moment, if there is one. */
+export async function rollTurn(
+  gameId: string,
+  call?: { id: number; grade: Grade }
+): Promise<{ play: PlayRecord; game: Game }> {
+  return fetchWithAuth(`/games/${gameId}/roll`, { method: 'POST', body: JSON.stringify(call ? { call } : {}) });
 }
 
 export interface HeartbeatResponse {

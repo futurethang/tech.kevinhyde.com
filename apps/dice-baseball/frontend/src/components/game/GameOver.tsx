@@ -4,7 +4,7 @@
  * remembers your best moment and your star.
  */
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { audio } from '../../fx/audio/engine';
 import { lastName } from '../../fx/commentary';
 import { ordinal } from '../../fx/director';
@@ -26,6 +26,12 @@ interface GameOverProps {
   isCpuGame: boolean;
   rematching: boolean;
   onRematch: () => void;
+  /** Overrides "Play again" (the pennant chase says what the next game is) */
+  rematchLabel?: string;
+  /** Sits beside Home: where the night's points get spent */
+  secondaryAction?: ReactNode;
+  /** Under the box score: the manager's clubhouse report */
+  children?: ReactNode;
 }
 
 /** Count a score up from zero, one run at a time */
@@ -42,7 +48,7 @@ function useCountUp(target: number, delay: number): number {
   return n;
 }
 
-export function GameOver({ state, visitorName, homeName, didWin, cpuWon, reason, isCpuGame, rematching, onRematch }: GameOverProps) {
+export function GameOver({ state, visitorName, homeName, didWin, cpuWon, reason, isCpuGame, rematching, onRematch, rematchLabel, secondaryAction, children }: GameOverProps) {
   const highlights = useShowStore((s) => s.highlights);
   const lines = useShowStore((s) => s.lines);
   const viewerSide = useShowStore((s) => s.viewerSide);
@@ -147,13 +153,24 @@ export function GameOver({ state, visitorName, homeName, didWin, cpuWon, reason,
         })}
       </div>
 
+      {children && <div className="mt-6">{children}</div>}
+
       <div className="mt-10 grid gap-4">
         <Button variant="roll" size="lg" onClick={onRematch} isLoading={rematching} data-testid="game-rematch" className={didWin ? 'animate-breathe' : ''}>
-          {isCpuGame ? 'Play again' : 'New game'}
+          {rematchLabel ?? (isCpuGame ? 'Play again' : 'New game')}
         </Button>
-        <ButtonLink to="/" variant="secondary">
-          Home
-        </ButtonLink>
+        {secondaryAction ? (
+          <div className="grid grid-cols-2 gap-4">
+            {secondaryAction}
+            <ButtonLink to="/" variant="secondary">
+              Home
+            </ButtonLink>
+          </div>
+        ) : (
+          <ButtonLink to="/" variant="secondary">
+            Home
+          </ButtonLink>
+        )}
       </div>
     </main>
   );

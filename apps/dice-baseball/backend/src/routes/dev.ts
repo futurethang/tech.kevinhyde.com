@@ -2,6 +2,8 @@ import { Router, type Request, type Response, type NextFunction } from 'express'
 import { clearUsers, createDevUserWithDefaultTeams } from './auth.js';
 import { clearAllTeams, getTeams } from '../services/team-service.js';
 import { clearAllGames, createGame, joinGame } from '../services/game-service.js';
+import { clearCareers, getCareer } from '../services/career.js';
+import { careerRepository } from '../repositories/career-repository.js';
 
 const router = Router();
 
@@ -27,6 +29,7 @@ router.post('/reset', async (_req: Request, res: Response) => {
   await clearUsers();
   await clearAllTeams();
   await clearAllGames();
+  await clearCareers();
 
   return res.status(200).json({
     ok: true,
@@ -62,6 +65,17 @@ router.post('/seed-game', async (req: Request, res: Response) => {
     game: activeGame,
     sim: activeGame.simulation,
   });
+});
+
+/** Jump a manager's career to any point, to try later stages and upgrades. */
+router.post('/career', async (req: Request, res: Response) => {
+  const userId = typeof req.body?.userId === 'string' ? req.body.userId : '';
+  if (!userId) {
+    return res.status(400).json({ error: 'validation_error', message: 'userId is required' });
+  }
+  const career = { ...(await getCareer(userId)), ...(req.body.career ?? {}) };
+  await careerRepository.save(userId, career);
+  return res.status(200).json({ career });
 });
 
 export default router;

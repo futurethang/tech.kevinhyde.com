@@ -119,6 +119,11 @@ export function InningBumper() {
           } as CSSProperties
         }
       >
+        {bumper.kicker && (
+          <p className="mb-1.5 font-cond font-extrabold uppercase tracking-[0.2em] text-sm text-[var(--color-pink)]" data-testid="bumper-kicker">
+            {bumper.kicker}
+          </p>
+        )}
         <p className={`font-varsity text-[var(--color-yellow)] ${bumper.opener ? 'text-4xl' : 'text-3xl'}`} style={{ textTransform: 'none' }}>
           {mark && <span aria-hidden>{mark} </span>}
           {bumper.title}

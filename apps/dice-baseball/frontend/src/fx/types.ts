@@ -3,7 +3,7 @@
  * show store plays. See docs/GAME-FEEL.md for the rules behind them.
  */
 
-import type { GameState, OutcomeType } from '../types';
+import type { GameState, OutcomeType, PlayManager } from '../types';
 import type { CueId } from './audio/cueIds';
 
 /** 0 visitor, 1 home: the index used by scores and inningScores */
@@ -99,6 +99,8 @@ export interface Bumper {
   stretch?: boolean;
   /** The first pitch: "Play ball!" */
   opener?: boolean;
+  /** A small line over the title: what tonight's game is */
+  kicker?: string;
 }
 
 export interface Show {
@@ -143,6 +145,8 @@ export interface Show {
   batterName: string;
   /** When things happen, in ms after the reveal starts, already scaled by pace */
   beats: ShowBeats;
+  /** The manager's call on this play and the points it paid (games against the computer) */
+  manager?: PlayManager;
 }
 
 export interface ShowBeats {

@@ -42,7 +42,7 @@ export function Start() {
       const team = await api.createTeamFromClub(club.id);
       addTeam(team);
       if (then === 'cpu') {
-        const game = await api.createCpuGame(team.id);
+        const game = await api.createCareerGame(team.id);
         navigate(`/game/${game.id}`);
       } else {
         toast.success(`${team.name} added to your teams`);
@@ -96,7 +96,7 @@ export function Start() {
               disabled={!lineup || busy !== null}
               data-testid="start-play-cpu"
             >
-              Play ball vs CPU
+              Play ball
             </Button>
             <Button
               variant="secondary"

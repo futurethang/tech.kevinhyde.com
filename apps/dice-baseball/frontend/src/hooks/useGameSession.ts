@@ -9,7 +9,7 @@ import { useShowStore } from '../fx/showStore';
 import * as api from '../services/api';
 import * as gameSync from '../services/gameSync';
 import type { RollResultEvent } from '../types/contracts/index.js';
-import type { GameState, GameTier, TierProfile, Game } from '../types';
+import type { GameState, GameTier, TierProfile, Game, Grade, ManagerState } from '../types';
 
 export function useGameSession(gameId: string | undefined) {
   const user = useAuthStore((s) => s.user);
@@ -17,6 +17,7 @@ export function useGameSession(gameId: string | undefined) {
   const setGame = useGameStore((s) => s.setGame);
   const setGameState = useGameStore((s) => s.setGameState);
   const setTierAndRules = useGameStore((s) => s.setTierAndRules);
+  const setManager = useGameStore((s) => s.setManager);
   const addPlayLogEntry = useGameStore((s) => s.addPlayLogEntry);
   const setConnected = useGameStore((s) => s.setConnected);
   const setMyTurn = useGameStore((s) => s.setMyTurn);
@@ -78,6 +79,7 @@ export function useGameSession(gameId: string | undefined) {
               setTierAndRules(tier, rules);
             }
           }),
+          gameSync.on<ManagerState>('game:manager', (manager) => setManager(manager)),
           gameSync.on<RollResultEvent>('game:roll-result', (result) => {
             // The show goes first, so the screen is already holding the
             // pre-play picture when the truth below lands (GAME-FEEL H2)
@@ -148,8 +150,11 @@ export function useGameSession(gameId: string | undefined) {
     }
   }, [gameState, currentGame, user, setMyTurn]);
 
-  /** Take your turn. The show runner has already started the dice spinning. */
-  function handleRoll() {
+  /**
+   * Take your turn. The show runner has already started the dice spinning.
+   * `call` answers the pending manager's call.
+   */
+  function handleRoll(call?: { id: number; grade: Grade }) {
     if (!gameId) return;
     const { isMyTurn, isRolling } = useGameStore.getState();
     if (!isMyTurn || isRolling) {
@@ -157,7 +162,7 @@ export function useGameSession(gameId: string | undefined) {
       return;
     }
     setRolling(true);
-    void gameSync.rollDice(gameId);
+    void gameSync.rollDice(gameId, call);
   }
 
   const isCpuGame = currentGame?.opponent === 'cpu';
@@ -165,7 +170,7 @@ export function useGameSession(gameId: string | undefined) {
   const isCpuTurn = isCpuGame && currentGame?.status === 'active' && !!gameState?.isTopOfInning && !gameEnded;
 
   /** Roll the computer's at-bat. Only valid in games against the CPU. */
-  function rollForCpu() {
+  function rollForCpu(call?: { id: number; grade: Grade }) {
     if (!gameId) return;
     const { isRolling } = useGameStore.getState();
     if (!isCpuTurn || isRolling) {
@@ -173,7 +178,7 @@ export function useGameSession(gameId: string | undefined) {
       return;
     }
     setRolling(true);
-    void gameSync.rollDice(gameId);
+    void gameSync.rollDice(gameId, call);
   }
 
   function handleForfeit() {
