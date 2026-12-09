@@ -938,6 +938,17 @@ describe('Game Engine', () => {
       expect(state.inning).toBe(10);
     });
 
+    it('skips the bottom of the 9th when the home team already leads', () => {
+      const state = createMockGameState({ inning: 9, isTopOfInning: true, outs: 3, scores: [2, 5] });
+      handleInningLogic(state);
+      expect(state.isGameOver).toBe(true);
+
+      const tied = createMockGameState({ inning: 9, isTopOfInning: true, outs: 3, scores: [5, 5] });
+      handleInningLogic(tied);
+      expect(tied.isGameOver).toBeFalsy();
+      expect(tied.isTopOfInning).toBe(false);
+    });
+
     it('ends game on walk-off (home team ahead after top of 9+)', () => {
       const state = createMockGameState({
         inning: 9,

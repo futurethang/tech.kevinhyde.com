@@ -37,10 +37,10 @@ export const LADDER: Stage[] = [
   { name: 'First Road Trip', clubId: 'MIA', blurb: 'Their park, their crowd.', cpuTilt: -0.04 },
   { name: 'Dog Days', clubId: 'PIT', blurb: 'August heat. Nobody gives an inch.', cpuTilt: -0.02 },
   { name: 'Rivalry Week', clubId: 'BOS', blurb: 'They have circled this one too.', cpuTilt: 0 },
-  { name: 'Pennant Race', clubId: 'HOU', blurb: 'Every game is a must-win now.', cpuTilt: 0.02 },
-  { name: 'Division Series', clubId: 'PHI', blurb: 'October. The lights get brighter.', cpuTilt: 0.04 },
-  { name: 'Championship Series', clubId: 'NYY', blurb: 'One step from the big one.', cpuTilt: 0.06 },
-  { name: 'World Series', clubId: 'LAD', blurb: 'Win it and they hang a pennant.', cpuTilt: 0.08 },
+  { name: 'Pennant Race', clubId: 'HOU', blurb: 'Every game is a must-win now.', cpuTilt: 0.015 },
+  { name: 'Division Series', clubId: 'PHI', blurb: 'October. The lights get brighter.', cpuTilt: 0.03 },
+  { name: 'Championship Series', clubId: 'NYY', blurb: 'One step from the big one.', cpuTilt: 0.045 },
+  { name: 'World Series', clubId: 'LAD', blurb: 'Win it and they hang a pennant.', cpuTilt: 0.06 },
 ];
 
 /** Each pennant won makes the next season a little harder. */
@@ -67,7 +67,7 @@ export const UPGRADES: UpgradeInfo[] = [
 ];
 
 export function upgradeCost(currentLevel: number): number {
-  return 300 * (currentLevel + 1);
+  return 400 * (currentLevel + 1);
 }
 
 const TITLES: Array<{ at: number; title: string }> = [

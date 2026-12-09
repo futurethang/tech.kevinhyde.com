@@ -14,7 +14,7 @@
 
 import { RealtimeClient, type RealtimeChannel } from '@supabase/realtime-js';
 import * as api from './api';
-import type { Game } from '../types';
+import type { Game, Grade } from '../types';
 import type { RollResultEvent } from '../types/contracts/index.js';
 
 const POLL_WITH_REALTIME_MS = 10_000;
@@ -87,6 +87,9 @@ function applyGame(game: Game): void {
 
   if (game.state) {
     emit('game:state', { state: game.state, tier: game.tier, rules: game.rules });
+  }
+  if (game.manager) {
+    emit('game:manager', game.manager);
   }
 
   if (game.status === 'completed' && !current.ended) {
@@ -241,9 +244,9 @@ export function stop(): void {
 }
 
 /** Take our turn; the server rolls. */
-export async function rollDice(gameId: string): Promise<void> {
+export async function rollDice(gameId: string, call?: { id: number; grade: Grade }): Promise<void> {
   try {
-    const { game } = await api.rollTurn(gameId);
+    const { game } = await api.rollTurn(gameId, call);
     applyGame(game);
   } catch (err) {
     const code = (err as { error?: string })?.error;

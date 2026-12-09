@@ -8,7 +8,7 @@
  */
 
 import { create } from 'zustand';
-import type { GameState } from '../types';
+import type { GameState, Grade, PlayManager, PointEvent } from '../types';
 import type { RollResultEvent } from '../types/contracts/index.js';
 import { audio } from './audio/engine';
 import { basesAfter } from './bases';
@@ -71,6 +71,14 @@ export interface CallEntry {
   top: boolean;
   good: boolean;
   tier: Tier;
+  /** How the manager's call on this play was graded */
+  callGrade?: Grade;
+}
+
+/** The points a play paid, shown as it lands (never before: GAME-FEEL H2) */
+export interface PointPop {
+  key: string;
+  events: PointEvent[];
 }
 
 export interface Highlight {
@@ -99,12 +107,25 @@ interface ShowStore {
   rally: number;
   lines: Record<string, BatterLine>;
   highlights: Highlight[];
+  /** Manager points as shown: they follow the show, like the scoreboard */
+  points: number;
+  pop: PointPop | null;
   /** The viewer's best moment, for the final screen */
   viewerSide: Side;
   teamNames: [string, string];
 
-  init: (opts: { state: GameState | null; viewerSide: Side; teamNames: [string, string]; batterFor?: (state: GameState) => string | null }) => void;
+  init: (opts: {
+    state: GameState | null;
+    viewerSide: Side;
+    teamNames: [string, string];
+    batterFor?: (state: GameState) => string | null;
+    /** The line over "Play ball!" on the opener, e.g. the pennant-chase stage */
+    billing?: string;
+    points?: number;
+  }) => void;
   syncDisplay: (state: GameState | null) => void;
+  /** Between shows, the points follow the truth */
+  syncPoints: (points: number) => void;
   windup: () => void;
   launch: (pace: Pace) => void;
   abort: () => void;
@@ -133,6 +154,7 @@ let onDeck: Show | null = null;
 /** The field was tapped while the reels waited on the server: skip once it answers */
 let skipPending = false;
 let batterFor: ((state: GameState) => string | null) | null = null;
+let billing: string | null = null;
 
 /** Read once: the automation clock (GAME-FEEL §10), 1 for every player */
 const TIME_SCALE = fxTimeScale();
@@ -208,7 +230,9 @@ export const useShowStore = create<ShowStore>((set, get) => {
       top: show.prev.isTopOfInning,
       good: show.good,
       tier: show.tier,
+      callGrade: show.manager?.call?.grade,
     };
+    const paid = show.manager?.events.filter((event) => event.points > 0) ?? [];
     const nextHighlights =
       show.good && show.perspective === 'offense' && show.tier >= 2
         ? [...highlights, { text: show.call, headline: show.headline, tier: show.tier, inning: show.prev.inning, top: show.prev.isTopOfInning }]
@@ -219,6 +243,8 @@ export const useShowStore = create<ShowStore>((set, get) => {
       hype: nextHype,
       calls: [call, ...calls.filter((c) => c.id !== call.id)].slice(0, 12),
       highlights: nextHighlights,
+      points: get().points + (show.manager?.points ?? 0),
+      pop: paid.length ? { key: show.id, events: paid } : get().pop,
     });
   }
 
@@ -369,6 +395,11 @@ export const useShowStore = create<ShowStore>((set, get) => {
       });
       applyStats(show);
       buzz(show.haptic);
+      // Each line of the pay-out rings in, a step up the ladder (catch-up stays quiet)
+      if (show.pace !== 'catchup') {
+        const paid = show.manager?.events.filter((event) => event.points > 0) ?? [];
+        paid.forEach((_, i) => audio.play('chime.run', { gain: 0.35, pitch: PENTATONIC[Math.min(PENTATONIC.length - 1, i + 2)] }, (300 + i * 160) * PACE_SCALE[show.pace]));
+      }
     });
 
     const burstAt = show.outcome === 'homeRun' ? beats.landAt : beats.stampAt;
@@ -470,10 +501,12 @@ export const useShowStore = create<ShowStore>((set, get) => {
     rally: 0,
     lines: {},
     highlights: [],
+    points: 0,
+    pop: null,
     viewerSide: 1,
     teamNames: ['Visitor', 'Home'],
 
-    init: ({ state, viewerSide, teamNames, batterFor: resolver }) => {
+    init: ({ state, viewerSide, teamNames, batterFor: resolver, billing: line, points }) => {
       clearTimers();
       stopRattle();
       stopSpinTicks();
@@ -484,6 +517,7 @@ export const useShowStore = create<ShowStore>((set, get) => {
       pendingPace = null;
       tail = state;
       batterFor = resolver ?? null;
+      billing = line ?? null;
       set({
         phase: 'idle',
         busy: false,
@@ -499,6 +533,8 @@ export const useShowStore = create<ShowStore>((set, get) => {
         rally: 0,
         lines: {},
         highlights: [],
+        points: points ?? 0,
+        pop: null,
         viewerSide,
         teamNames,
       });
@@ -510,7 +546,7 @@ export const useShowStore = create<ShowStore>((set, get) => {
       if (running || get().busy) return;
       // Held like a show: a play that lands meanwhile waits its turn in the queue
       running = true;
-      set({ phase: 'bumper', busy: true, bumper: openerBumper(get().teamNames), bumperMs: OPENER_MS, stamp: null });
+      set({ phase: 'bumper', busy: true, bumper: openerBumper(get().teamNames, billing), bumperMs: OPENER_MS, stamp: null });
       // The tap that started the game counts as the gesture audio needs (R3)
       audio.unlock();
       at(60, () => {
@@ -530,6 +566,11 @@ export const useShowStore = create<ShowStore>((set, get) => {
       tail = state;
       set({ display: state });
       if (state) audio.setBed(bedLevel(state, get().hype));
+    },
+
+    syncPoints: (points) => {
+      if (running || queue.length || get().busy) return;
+      if (points !== get().points) set({ points });
     },
 
     windup: () => {
@@ -587,6 +628,7 @@ export const useShowStore = create<ShowStore>((set, get) => {
         rallyCount: battingSide === viewerSide ? rally : 0,
         batterLine: lines[result.batter.name],
       });
+      show.manager = (result as RollResultEvent & { manager?: PlayManager }).manager;
       tail = result.newState;
       queue.push(show);
       if (!running) runNext();
@@ -640,9 +682,10 @@ export const useShowStore = create<ShowStore>((set, get) => {
       pendingPace = null;
       tail = null;
       batterFor = null;
+      billing = null;
       hush();
       audio.stopBed();
-      set({ phase: 'idle', busy: false, current: null, stamp: null, burst: null, bumper: null, tokens: [], display: null });
+      set({ phase: 'idle', busy: false, current: null, stamp: null, burst: null, bumper: null, tokens: [], display: null, pop: null });
     },
   };
 });

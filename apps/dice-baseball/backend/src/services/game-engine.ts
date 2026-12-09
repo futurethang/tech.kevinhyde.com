@@ -494,7 +494,7 @@ export function applyTilt(
 }
 
 /** No stack of calls, coaches and difficulty moves more than this much. */
-export const MAX_TILT = 0.4;
+export const MAX_TILT = 0.5;
 
 // ============================================
 // OUTCOME RESOLUTION
@@ -620,6 +620,11 @@ export function handleInningLogic(state: GameState): void {
     state.outs = 0;
 
     if (state.isTopOfInning) {
+      // The home side doesn't bat in the 9th or later when already ahead
+      if (state.inning >= 9 && homeScore > visitorScore) {
+        state.isGameOver = true;
+        return;
+      }
       // Switch to bottom of inning
       state.isTopOfInning = false;
     } else {

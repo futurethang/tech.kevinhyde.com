@@ -2,7 +2,7 @@
  * The manager's career end to end: a career game against the computer with
  * manager calls, points banked at the final out, and the front office.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../server.js';
 import * as gameService from '../../services/game-service.js';
@@ -10,7 +10,9 @@ import { clearUsers } from '../../routes/auth.js';
 import { clearAllTeams } from '../../services/team-service.js';
 import { clearCareers, configFor, newCareer, rankFor, recordGame, upgradeCost, LADDER } from '../../services/career.js';
 
-const { app } = createApp();
+// One listening server for the whole file: a game here is hundreds of requests
+const app = createApp().app.listen(0);
+afterAll(() => void app.close());
 let counter = 0;
 
 async function register(): Promise<{ id: string; token: string }> {
@@ -108,7 +110,7 @@ describe('POST /api/career/upgrades/:key', () => {
     await recordGame(me.id, { points: 700, won: true, counts: false });
     const res = await request(app).post('/api/career/upgrades/hitting').set(auth(me.token));
     expect(res.status).toBe(200);
-    expect(res.body.career.points).toBe(400);
+    expect(res.body.career.points).toBe(300);
     expect(res.body.upgrades[0]).toMatchObject({ level: 1, cost: upgradeCost(1) });
   });
 
@@ -151,7 +153,7 @@ describe('a career game', () => {
       expect(res.status).toBe(200);
       if (pending) {
         expect(res.body.play.manager.call).toEqual({ kind: pending.kind, grade: 'perfect' });
-        expect(res.body.play.manager.events[0]).toMatchObject({ label: 'Perfect call', points: 40 });
+        expect(res.body.play.manager.events[0]).toMatchObject({ label: 'Perfect call', points: 60 });
       }
       current = res.body.game;
       lastPlay = res.body.play;

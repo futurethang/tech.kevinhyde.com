@@ -4,7 +4,7 @@
 
 import { create } from 'zustand';
 import type { RollResultEvent } from '../types/contracts/index.js';
-import type { Game, GameState, GameTier, TierProfile, OutcomeType } from '../types';
+import type { Game, GameState, GameTier, TierProfile, OutcomeType, ManagerState, PlayManager } from '../types';
 
 interface PlayLogEntry {
   id: string;
@@ -26,6 +26,8 @@ interface PlayLogEntry {
   inning: number;
   isTopOfInning: boolean;
   turnIndex?: number;
+  /** Manager call and points for this play (games against the computer) */
+  manager?: PlayManager;
 }
 
 interface GameStoreState {
@@ -35,6 +37,8 @@ interface GameStoreState {
   tier: GameTier | null;
   rules: TierProfile | null;
   playLog: PlayLogEntry[];
+  /** Manager calls and points, in games against the computer */
+  manager: ManagerState | null;
 
   // Connection state
   isConnected: boolean;
@@ -50,6 +54,7 @@ interface GameStoreState {
   // Actions
   setGame: (game: Game) => void;
   setGameState: (state: GameState) => void;
+  setManager: (manager: ManagerState) => void;
   setTierAndRules: (tier: GameTier, rules: TierProfile) => void;
   addPlayLogEntry: (result: RollResultEvent) => void;
   clearPlayLog: () => void;
@@ -71,6 +76,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
   tier: null,
   rules: null,
   playLog: [],
+  manager: null,
 
   isConnected: false,
   isMyTurn: false,
@@ -81,7 +87,9 @@ export const useGameStore = create<GameStoreState>((set) => ({
   lastRoll: null,
   lastOutcome: null,
 
-  setGame: (game) => set({ currentGame: game, gameState: game.state || null }),
+  setGame: (game) => set({ currentGame: game, gameState: game.state || null, manager: game.manager ?? null }),
+
+  setManager: (manager) => set({ manager }),
 
   setGameState: (state) => set({ gameState: state }),
 
@@ -110,6 +118,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
         inning: result.playContext.inning,
         isTopOfInning: result.playContext.isTopOfInning,
         turnIndex,
+        manager: (result as RollResultEvent & { manager?: PlayManager }).manager,
       };
 
       return {
@@ -140,6 +149,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
       tier: null,
       rules: null,
       playLog: [],
+      manager: null,
       isConnected: false,
       isMyTurn: false,
       opponentConnected: false,

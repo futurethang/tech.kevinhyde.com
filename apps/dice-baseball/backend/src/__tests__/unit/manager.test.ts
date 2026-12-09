@@ -71,6 +71,7 @@ describe('nextMoment', () => {
   it('asks in big spots, for the side the manager is on', () => {
     const manager = { ...createManagerState(config), momentsOffered: 1, lastMomentTurn: 0 };
     const jam = state({ isTopOfInning: true, bases: [false, true, true] });
+    expect(nextMoment({ ...jam, inning: 1 }, manager, 10, 0.2)).toBeNull();
     expect(nextMoment(jam, manager, 10, 0.2)).toMatchObject({ side: 'fielding', kind: 'shift' });
     expect(nextMoment(state(), manager, 10, 0.2)).toBeNull();
   });
@@ -78,9 +79,12 @@ describe('nextMoment', () => {
   it('respects the cooldown, the budget and the end of the game', () => {
     const spot = state({ bases: [false, true, false] });
     const manager = { ...createManagerState(config), momentsOffered: 1, lastMomentTurn: 9 };
-    expect(nextMoment(spot, manager, 10, 0.2)).toBeNull();
-    expect(nextMoment(spot, manager, 12, 0.2)).not.toBeNull();
-    expect(nextMoment(spot, { ...manager, momentsOffered: 6 }, 30, 0.2)).toBeNull();
+    expect(nextMoment(spot, manager, 12, 0.2)).toBeNull();
+    expect(nextMoment(spot, manager, 14, 0.2)).not.toBeNull();
+    expect(nextMoment({ ...spot, inning: 9 }, { ...manager, momentsOffered: 6 }, 30, 0.2)).toBeNull();
+    // Paced: two calls by the 3rd is the limit, however big the spot
+    expect(nextMoment(spot, { ...manager, momentsOffered: 2 }, 30, 0.2)).toBeNull();
+    expect(nextMoment({ ...spot, inning: 9 }, { ...manager, momentsOffered: 5 }, 30, 0.2)).not.toBeNull();
     expect(nextMoment({ ...spot, isGameOver: true }, manager, 30, 0.2)).toBeNull();
   });
 
@@ -128,7 +132,7 @@ describe('applyTilt', () => {
 
   it('does nothing at zero and is capped', () => {
     expect(applyTilt(probs, 0)).toBe(probs);
-    expect(onBase(applyTilt(probs, 5))).toBeCloseTo(onBase(applyTilt(probs, 0.4)));
+    expect(onBase(applyTilt(probs, 5))).toBeCloseTo(onBase(applyTilt(probs, 0.5)));
   });
 
   it('shows up in resolved at-bats', () => {
@@ -151,7 +155,7 @@ describe('scoring', () => {
   it('pays for hits, runs and a perfect call that comes off', () => {
     const events = scorePlay({ outcome: 'double', runsScored: 2, userBatting: true, call: 'perfect', cleanInning: false });
     expect(events.map((e) => e.label)).toEqual(['Perfect call', 'Double', '2 runs score', 'Called it']);
-    expect(events.reduce((sum, e) => sum + e.points, 0)).toBe(40 + 20 + 20 + 20);
+    expect(events.reduce((sum, e) => sum + e.points, 0)).toBe(60 + 20 + 20 + 20);
   });
 
   it('pays nothing for the computer hitting, but shows a missed call', () => {
@@ -164,9 +168,10 @@ describe('scoring', () => {
   it('pays for outs in the field and a clean inning', () => {
     const events = scorePlay({ outcome: 'strikeout', runsScored: 0, userBatting: false, cleanInning: true });
     expect(events).toEqual([
-      { label: 'Strikeout', points: 10, kind: 'baseball' },
-      { label: 'Zero on the board', points: 15, kind: 'baseball' },
+      { label: 'Strikeout', points: 5, kind: 'baseball' },
+      { label: 'Zero on the board', points: 20, kind: 'baseball' },
     ]);
+    expect(scorePlay({ outcome: 'groundOut', runsScored: 0, userBatting: false, cleanInning: false })).toEqual([]);
     expect(scorePlay({ outcome: 'flyOut', runsScored: 0, userBatting: true, cleanInning: false })).toEqual([]);
   });
 
@@ -178,10 +183,10 @@ describe('scoring', () => {
   it('banks events by kind', () => {
     const manager = createManagerState(config);
     bank(manager, [
-      { label: 'Perfect call', points: 40, kind: 'call' },
+      { label: 'Perfect call', points: 60, kind: 'call' },
       { label: 'Double', points: 20, kind: 'baseball' },
     ]);
-    expect(manager.points).toBe(60);
-    expect(manager.tally).toEqual({ baseball: 20, call: 40, result: 0 });
+    expect(manager.points).toBe(80);
+    expect(manager.tally).toEqual({ baseball: 20, call: 60, result: 0 });
   });
 });

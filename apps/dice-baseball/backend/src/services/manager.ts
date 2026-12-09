@@ -18,8 +18,8 @@ export const MOMENT_KINDS: Record<'batting' | 'fielding', MomentKind[]> = {
 };
 
 /** How far a call moves the at-bat toward the manager's club. */
-export const CALL_TILT: Record<Grade, number> = { perfect: 0.2, good: 0.1, miss: -0.05 };
-const CALL_POINTS: Record<Grade, number> = { perfect: 40, good: 20, miss: 0 };
+export const CALL_TILT: Record<Grade, number> = { perfect: 0.35, good: 0.18, miss: -0.08 };
+const CALL_POINTS: Record<Grade, number> = { perfect: 60, good: 30, miss: 0 };
 const HIT_POINTS: Partial<Record<OutcomeType, number>> = { single: 10, double: 20, triple: 30, homeRun: 40, walk: 5 };
 const HIT_LABELS: Partial<Record<OutcomeType, string>> = {
   single: 'Base hit',
@@ -30,7 +30,7 @@ const HIT_LABELS: Partial<Record<OutcomeType, string>> = {
 };
 
 /** At-bats that must pass between two moments. */
-const COOLDOWN_TURNS = 3;
+const COOLDOWN_TURNS = 5;
 
 export interface ManagerConfig {
   /** True when the game counts for the pennant chase. */
@@ -129,6 +129,8 @@ export function nextMoment(state: GameState, manager: ManagerState, turnIndex: n
   const { config } = manager;
   if (manager.momentsOffered >= config.momentBudget) return null;
   if (turnIndex - manager.lastMomentTurn < COOLDOWN_TURNS) return null;
+  // Spread the calls over nine innings so some are left for the late ones
+  if (state.inning < 9 && manager.momentsOffered >= Math.ceil((state.inning / 9) * config.momentBudget)) return null;
 
   const side: Moment['side'] = state.isTopOfInning ? 'fielding' : 'batting';
   const kinds = MOMENT_KINDS[side].filter((kind) => config.kinds.includes(kind));
@@ -187,12 +189,8 @@ export function scorePlay(play: PlayForScoring): PointEvent[] {
       events.push({ label: 'Called it', points: 20, kind: 'call' });
     }
   } else if (isOut) {
-    events.push(
-      play.outcome === 'strikeout'
-        ? { label: 'Strikeout', points: 10, kind: 'baseball' }
-        : { label: 'Out recorded', points: 5, kind: 'baseball' }
-    );
-    if (play.cleanInning) events.push({ label: 'Zero on the board', points: 15, kind: 'baseball' });
+    if (play.outcome === 'strikeout') events.push({ label: 'Strikeout', points: 5, kind: 'baseball' });
+    if (play.cleanInning) events.push({ label: 'Zero on the board', points: 20, kind: 'baseball' });
     if (play.call === 'perfect') events.push({ label: 'Called it', points: 20, kind: 'call' });
   }
 

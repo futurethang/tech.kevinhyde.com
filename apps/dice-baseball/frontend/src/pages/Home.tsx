@@ -7,7 +7,9 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Button, ButtonLink } from '../components/common';
-import { Die } from '../components/riso';
+import { ClubBadge, Die } from '../components/riso';
+import { useCareer } from '../hooks/useCareer';
+import { useClubs } from '../hooks/useClubs';
 import { useAuthStore } from '../stores/authStore';
 import { useTeams } from '../hooks/useTeams';
 import * as api from '../services/api';
@@ -38,6 +40,11 @@ export function Home() {
   const [teamId, setTeamId] = useState<string | null>(null);
   const [games, setGames] = useState<Game[]>([]);
   const [starting, setStarting] = useState(false);
+  const { summary } = useCareer();
+  const { clubs } = useClubs();
+  const stage = summary?.ladder.find((s) => s.status === 'next');
+  const stageClub = clubs.find((c) => c.id === stage?.clubId);
+  const rookie = summary?.career.gamesPlayed === 0;
 
   const team: Team | undefined = readyTeams.find((t) => t.id === teamId) ?? readyTeams[0];
 
@@ -52,7 +59,7 @@ export function Home() {
     if (!team) return;
     setStarting(true);
     try {
-      const game = await api.createCpuGame(team.id);
+      const game = await api.createCareerGame(team.id);
       navigate(`/game/${game.id}`);
     } catch (err) {
       toast.error((err as { message?: string })?.message || 'Could not start the game');
@@ -111,7 +118,7 @@ export function Home() {
             Baseball
           </h1>
           <p className="relative mt-4 font-cond font-bold text-xl uppercase tracking-wide">
-            Real lineups. Two dice. Nine innings.
+            Real lineups. Two dice. You make the calls.
           </p>
         </section>
 
@@ -137,9 +144,25 @@ export function Home() {
                 </span>
               )}
             </button>
+            {stage && (
+              <div className="mt-4 flex items-center gap-3 p-3 border-[2.5px] border-[var(--color-ink)] bg-[var(--color-paper)]" data-testid="home-next-game">
+                {stageClub && <ClubBadge club={stageClub} size={52} />}
+                <div className="min-w-0 flex-1">
+                  <p className="font-cond font-extrabold uppercase text-xs tracking-[0.16em] text-[var(--color-pink-deep)]">
+                    Next up · Game {summary!.ladder.indexOf(stage) + 1} of 9
+                  </p>
+                  <p className="font-varsity text-xl leading-tight truncate" style={{ textTransform: 'none' }}>
+                    {stage.name}
+                  </p>
+                  <p className="text-sm text-[var(--color-ink-soft)] truncate">
+                    vs {stageClub?.nickname ?? stage.clubId} · {stage.blurb}
+                  </p>
+                </div>
+              </div>
+            )}
             <div className="mt-5 grid gap-4">
               <Button variant="roll" size="lg" onClick={playComputer} isLoading={starting} data-testid="home-play-cpu">
-                Play the computer
+                Play ball
               </Button>
               <ButtonLink to="/play" variant="secondary" data-testid="nav-play-link">
                 Play a friend
@@ -161,6 +184,52 @@ export function Home() {
               Play
             </Link>
           </section>
+        )}
+
+        {/* The manager's desk */}
+        {summary && team && (
+          <Link
+            to="/clubhouse"
+            className="mt-8 plate press flex items-center gap-4 p-4"
+            style={{ '--plate': 'var(--color-yellow)' } as React.CSSProperties}
+            data-testid="home-clubhouse"
+          >
+            <span className="shrink-0 grid place-items-center h-14 w-14 bg-[var(--color-ink)] text-[var(--color-yellow)] font-varsity text-2xl">
+              {summary.rank.level}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-varsity text-xl leading-tight truncate" style={{ textTransform: 'none' }}>
+                {summary.rank.title}
+              </span>
+              <span className="block text-sm text-[var(--color-ink-soft)]">
+                {summary.career.points > 0
+                  ? `${summary.career.points} pts to spend in the front office`
+                  : 'Clubhouse: your rank, the pennant chase, upgrades'}
+              </span>
+            </span>
+            <span className="font-cond font-extrabold uppercase text-[var(--color-blue)]">Open →</span>
+          </Link>
+        )}
+
+        {/* First day on the job */}
+        {rookie && team && (
+          <ol className="mt-8 grid gap-2 font-cond font-bold uppercase" data-testid="home-rookie-guide">
+            {[
+              ['Play ball', 'The dice and your players’ real stats decide each at-bat.'],
+              ['Make the calls', 'In big spots the game stops for you. Nail the call to tilt the dice.'],
+              ['Build the club', 'Hits, calls and wins pay points. Spend them between games.'],
+            ].map(([title, body], i) => (
+              <li key={title} className="flex items-baseline gap-3">
+                <span className="font-varsity text-2xl text-[var(--color-pink-deep)] tabular">{i + 1}</span>
+                <span>
+                  <span className="text-lg">{title}.</span>{' '}
+                  <span className="normal-case font-normal text-[var(--color-ink-soft)]" style={{ fontFamily: 'var(--font-body)' }}>
+                    {body}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
         )}
 
         {/* Games in progress */}

@@ -230,6 +230,89 @@ export interface Game {
   version?: number;
   /** 'cpu' when the visitor is the computer; you roll for both sides */
   opponent?: 'human' | 'cpu';
+  /** Manager calls and points; only in games against the computer. */
+  manager?: ManagerState;
+}
+
+// ============================================
+// MANAGER (calls, points, career)
+// ============================================
+
+export type MomentKind = 'greenLight' | 'signs' | 'shift' | 'moundVisit';
+export type Grade = 'perfect' | 'good' | 'miss';
+export type PointKind = 'baseball' | 'call' | 'result';
+
+export interface Moment {
+  id: number;
+  kind: MomentKind;
+  side: 'batting' | 'fielding';
+  reason: string;
+  seed: number;
+  /** Puzzle difficulty, 1 to 5 */
+  level: number;
+  /** Scouting level, 0 to 5: more forgiving puzzles */
+  ease: number;
+}
+
+export interface PointEvent {
+  label: string;
+  points: number;
+  kind: PointKind;
+}
+
+export interface GameReport {
+  won: boolean;
+  total: number;
+  promoted: boolean;
+  pennant: boolean;
+  nextStageName: string | null;
+}
+
+export interface ManagerState {
+  config: { career: boolean; rung: number; season: number; stageName: string; momentBudget: number };
+  pending: Moment | null;
+  momentsOffered: number;
+  points: number;
+  tally: Record<PointKind, number>;
+  calls: Record<Grade | 'skipped', number>;
+  report?: GameReport;
+}
+
+export interface PlayManager {
+  call?: { kind: MomentKind; grade: Grade };
+  events: PointEvent[];
+  points: number;
+}
+
+export type UpgradeKey = 'hitting' | 'pitching' | 'scouting' | 'bench';
+
+export interface Career {
+  points: number;
+  lifetimePoints: number;
+  rung: number;
+  season: number;
+  wins: number;
+  losses: number;
+  gamesPlayed: number;
+  pennants: number;
+  bestGame: number;
+  upgrades: Record<UpgradeKey, number>;
+}
+
+export interface CareerSummary {
+  career: Career;
+  rank: { level: number; title: string; floor: number; next: number | null };
+  ladder: Array<{ name: string; clubId: string; blurb: string; status: 'won' | 'next' | 'locked' }>;
+  upgrades: Array<{
+    key: UpgradeKey;
+    name: string;
+    role: string;
+    blurb: string;
+    perLevel: string;
+    level: number;
+    maxLevel: number;
+    cost: number | null;
+  }>;
 }
 
 /** The computer's user id in games against the CPU. */
@@ -257,7 +340,7 @@ export interface LineupEntry {
   line: string;
 }
 
-export type PlayRecord = RollResultEvent & { moveNumber: number };
+export type PlayRecord = RollResultEvent & { moveNumber: number; manager?: PlayManager };
 
 export interface PlayResult {
   diceRolls: [number, number];

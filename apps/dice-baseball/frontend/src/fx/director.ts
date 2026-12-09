@@ -128,8 +128,8 @@ export function isFirstPitch(state: GameState | null): boolean {
 }
 
 /** The card for the first pitch: visitors first, as a ballpark says it */
-export function openerBumper(teamNames: [string, string]): Bumper {
-  return { title: 'Play ball!', sub: `${teamNames[0]} at ${teamNames[1]}`, opener: true };
+export function openerBumper(teamNames: [string, string], billing?: string | null): Bumper {
+  return { title: 'Play ball!', sub: `${teamNames[0]} at ${teamNames[1]}`, opener: true, ...(billing ? { kicker: billing } : {}) };
 }
 
 export function ordinal(n: number): string {

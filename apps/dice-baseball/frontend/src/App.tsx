@@ -12,6 +12,7 @@ import { Play } from './pages/Play';
 import { Start } from './pages/Start';
 import { Game } from './pages/Game';
 import { Lab } from './pages/Lab';
+import { Clubhouse } from './pages/Clubhouse';
 import { Auth } from './pages/Auth';
 import { NotFound } from './pages/NotFound';
 import { ErrorBoundary } from './components/common';
@@ -112,6 +113,11 @@ function App() {
           <Route path="/start" element={
             <ProtectedRoute>
               <Start />
+            </ProtectedRoute>
+          } />
+          <Route path="/clubhouse" element={
+            <ProtectedRoute>
+              <Clubhouse />
             </ProtectedRoute>
           } />
           <Route path="/play" element={
