@@ -32,6 +32,17 @@ A two-player dice baseball game PWA. Roll dice and play ball!
 - Full scoreboard with inning-by-inning tracking
 - Works offline once loaded
 
+## Game Feel
+
+Every roll plays like a slot-machine pull at a ballpark: the dice spin as
+reels, stop with a tease, and pay out with organ, crowd, ink and confetti.
+
+- Principles and decision log (the source of truth): `docs/GAME-FEEL.md`
+- Each sound cue, its brief and a generation prompt: `docs/SOUND-CUE-SHEET.md`
+- **FX Lab** at `/lab`: stage any moment (walk-off, grand slam, strikeout to
+  escape a jam…) on the real field and audition every sound. No sign-in.
+- `cd frontend && npm test` runs the show director's unit tests
+
 ## Architecture & Contracts
 
 - Hosting (Vercel + Supabase) and how games sync: `DEPLOYMENT.md`

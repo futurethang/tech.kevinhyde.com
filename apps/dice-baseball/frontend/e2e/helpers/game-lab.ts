@@ -51,6 +51,12 @@ export async function joinGame(visitorPage: Page, joinCode: string): Promise<voi
 export async function startTwoPlayerGame(browser: Browser): Promise<GameLabSession> {
   const contextA = await browser.newContext();
   const contextB = await browser.newContext();
+  // Shows run on a faster clock in automation: these tests check the turn
+  // loop, not the timing of each celebration (docs/GAME-FEEL.md §10)
+  const fxTimeScale = process.env.E2E_FX_TIME_SCALE ?? '0.25';
+  for (const context of [contextA, contextB]) {
+    await context.addInitScript((scale) => localStorage.setItem('dice-baseball:fx-time-scale', scale), fxTimeScale);
+  }
   const pageA = await contextA.newPage();
   const pageB = await contextB.newPage();
 

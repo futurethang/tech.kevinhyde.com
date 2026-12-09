@@ -6,6 +6,7 @@
  * - Game mode: shows the runners on base and who is at the plate.
  */
 
+import type { ReactNode } from 'react';
 import type { Position } from '../../types';
 import { FIELD_SPOTS } from './fieldSpots';
 
@@ -26,6 +27,8 @@ interface FieldProps {
   runnerColor?: string;
   /** Game: short label for the batter, e.g. a last name */
   batter?: string;
+  /** Game: the play in motion, drawn over the field (FieldFx) */
+  children?: ReactNode;
   className?: string;
 }
 
@@ -45,6 +48,7 @@ export function Field({
   bases = [false, false, false],
   runnerColor = 'var(--color-pink)',
   batter,
+  children,
   className = '',
 }: FieldProps) {
   const positions = Object.keys(FIELD_SPOTS) as Position[];
@@ -55,6 +59,7 @@ export function Field({
       className={`w-full h-auto select-none ${className}`}
       role={mode === 'picker' ? 'group' : 'img'}
       aria-label={mode === 'picker' ? 'Field: choose a position' : 'Field'}
+      data-fx-field={mode === 'game' ? '' : undefined}
     >
       <defs>
         <pattern id="grass-dots" width="7" height="7" patternUnits="userSpaceOnUse">
@@ -123,7 +128,7 @@ export function Field({
             ) : null
           )}
           {batter && (
-            <g>
+            <g key={batter} className="animate-walk-up">
               <rect x={HOME.x - 58} y={HOME.y + 22} width="116" height="26" fill="var(--color-ink)" transform="translate(3 3)" />
               <rect
                 x={HOME.x - 58}
@@ -150,6 +155,7 @@ export function Field({
           )}
         </g>
       )}
+      {mode === 'game' && children}
 
       {mode === 'picker' &&
         positions.map((position) => {
