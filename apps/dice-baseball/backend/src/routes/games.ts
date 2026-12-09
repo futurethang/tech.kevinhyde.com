@@ -12,9 +12,20 @@ import * as gameService from '../services/game-service.js';
 import * as teamService from '../services/team-service.js';
 import { validateRoster, validateBattingOrder } from '../services/roster-validation.js';
 import { isValidTier, type GameTier } from '../../../contracts/tier.js';
-import { CLUBS, findClub } from '../services/clubs.js';
+import { CLUBS, findClub, getClubLineup } from '../services/clubs.js';
+import { configFor, getCareer, stageFor } from '../services/career.js';
+import { isGrade } from '../services/manager.js';
 
 const router = Router();
+
+/** The stage's club, or the first club with a roster when it has none synced. */
+async function fieldableClub(clubId: string) {
+  const preferred = findClub(clubId);
+  for (const club of [preferred, ...CLUBS]) {
+    if (club && (await getClubLineup(club))) return club;
+  }
+  return preferred;
+}
 
 // All game routes require authentication
 router.use(authMiddleware);
@@ -145,9 +156,15 @@ router.post('/cpu', async (req: AuthenticatedRequest, res: Response) => {
       });
     }
 
-    const club = opponentClubId
-      ? findClub(String(opponentClubId))
-      : CLUBS[Math.floor(Math.random() * CLUBS.length)];
+    // A career game meets the next club on the pennant chase; anything else
+    // is an exhibition that still pays points
+    const counts = req.body?.career === true;
+    const career = await getCareer(userId);
+    const club = counts
+      ? await fieldableClub(stageFor(career).clubId)
+      : opponentClubId
+        ? findClub(String(opponentClubId))
+        : CLUBS[Math.floor(Math.random() * CLUBS.length)];
     if (!club) {
       return res.status(400).json({ error: 'validation_error', message: 'Unknown club' });
     }
@@ -158,7 +175,8 @@ router.post('/cpu', async (req: AuthenticatedRequest, res: Response) => {
       teamId,
       club,
       tier,
-      simSeed ? { mode: 'deterministic', seed: simSeed } : undefined
+      simSeed ? { mode: 'deterministic', seed: simSeed } : undefined,
+      configFor(career, counts)
     );
     return res.status(201).json(game);
   } catch (error) {
@@ -409,7 +427,12 @@ router.post('/:id/roll', async (req: AuthenticatedRequest, res: Response) => {
       return res.status(401).json({ error: 'unauthorized', message: 'Not authenticated' });
     }
 
-    const result = await gameService.playTurn(req.params.id, userId);
+    const call = req.body?.call;
+    const result = await gameService.playTurn(
+      req.params.id,
+      userId,
+      call && Number.isInteger(call.id) && isGrade(call.grade) ? { id: call.id, grade: call.grade } : undefined
+    );
     return res.status(200).json(result);
   } catch (error) {
     if (error instanceof gameService.GameError) {

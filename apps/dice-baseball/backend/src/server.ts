@@ -8,6 +8,7 @@ import mlbRoutes from './routes/mlb.js';
 import teamRoutes from './routes/teams.js';
 import gameRoutes from './routes/games.js';
 import clubRoutes from './routes/clubs.js';
+import careerRoutes from './routes/career.js';
 import devRoutes from './routes/dev.js';
 import { assertConfig } from './config.js';
 
@@ -62,6 +63,7 @@ export function createApp() {
   // Game routes
   app.use('/api/games', gameRoutes);
   app.use('/api/clubs', clubRoutes);
+  app.use('/api/career', careerRoutes);
 
   // Dev-only routes for local R&D tooling
   if (process.env.NODE_ENV !== 'production') {

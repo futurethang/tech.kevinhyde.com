@@ -467,6 +467,35 @@ export function applyDiceBias(
   return result;
 }
 
+/**
+ * Tilt an at-bat toward the batter (tilt > 0) or the pitcher (tilt < 0).
+ * The tilt is the share of the other side's probability that changes hands,
+ * so 0.2 turns a fifth of the outs into times on base. This is how manager
+ * calls, coaching upgrades and opponent difficulty reach the dice.
+ */
+export function applyTilt(
+  probs: Record<OutcomeType, number>,
+  tilt: number
+): Record<OutcomeType, number> {
+  if (!tilt) return probs;
+  const share = Math.min(Math.abs(tilt), MAX_TILT);
+  const entries = Object.entries(OUTCOMES) as [OutcomeType, OutcomeDefinition][];
+  const gaining = entries.filter(([, def]) => def.isPositive === tilt > 0).map(([key]) => key);
+  const losing = entries.filter(([, def]) => def.isPositive !== tilt > 0).map(([key]) => key);
+  const gainTotal = gaining.reduce((sum, o) => sum + probs[o], 0);
+  const loseTotal = losing.reduce((sum, o) => sum + probs[o], 0);
+  if (gainTotal <= 0 || loseTotal <= 0) return probs;
+
+  const result = { ...probs };
+  const moved = share * loseTotal;
+  for (const o of losing) result[o] -= (probs[o] / loseTotal) * moved;
+  for (const o of gaining) result[o] += (probs[o] / gainTotal) * moved;
+  return result;
+}
+
+/** No stack of calls, coaches and difficulty moves more than this much. */
+export const MAX_TILT = 0.4;
+
 // ============================================
 // OUTCOME RESOLUTION
 // ============================================
@@ -484,7 +513,8 @@ export function resolveAtBat(
   diceRoll: [number, number],
   randomValue: number = Math.random(),
   rules?: TierProfile,
-  gameContext?: GameContext
+  gameContext?: GameContext,
+  tilt = 0
 ): OutcomeType {
   // Calculate modified probabilities
   const batterMods = calculateBatterModifiers(batter);
@@ -531,7 +561,7 @@ export function resolveAtBat(
   const diceBias = (diceTotal - 7) / 10;
 
   // Apply bias
-  const biased = applyDiceBias(adjusted, diceBias);
+  const biased = applyTilt(applyDiceBias(adjusted, diceBias), tilt);
 
   // Weighted random selection
   return weightedRandomSelect(biased, randomValue);

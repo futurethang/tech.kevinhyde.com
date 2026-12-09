@@ -15,6 +15,21 @@ import { createSeededRng, normalizeSeed } from './simulation-rng.js';
 import { notifyGameUpdated } from './realtime.js';
 import { type GameTier, type TierProfile, TIER_PROFILES } from '../../../contracts/tier.js';
 import { type Club, getClubLineup, lineupToRoster } from './clubs.js';
+import {
+  bank,
+  createManagerState,
+  isGrade,
+  nextMoment,
+  scorePlay,
+  scoreResult,
+  tiltFor,
+  type Grade,
+  type ManagerConfig,
+  type ManagerState,
+  type MomentKind,
+  type PointEvent,
+} from './manager.js';
+import { configFor, newCareer, recordGame } from './career.js';
 
 /** A player who stops sending heartbeats for this long forfeits. */
 export const DISCONNECT_TIMEOUT_MS = 60_000;
@@ -65,6 +80,8 @@ export interface Game {
   visitorLastSeenAt?: string;
   /** 'cpu' when the visitor is the computer; the human plays both sides' rolls */
   opponent?: 'human' | 'cpu';
+  /** Manager calls and points; only in games against the computer. */
+  manager?: ManagerState;
 }
 
 export type GameEndReason = 'completed' | 'forfeit' | 'disconnect_timeout';
@@ -90,6 +107,21 @@ export interface RosterSlot {
 
 export interface MoveInput {
   diceRolls: [number, number];
+  /** Share of the at-bat tilted toward the batter (negative: the pitcher). */
+  tilt?: number;
+}
+
+/** A manager call sent with a roll: which moment it answers and how it went. */
+export interface CallInput {
+  id: number;
+  grade: Grade;
+}
+
+export interface PlayManager {
+  call?: { kind: MomentKind; grade: Grade };
+  events: PointEvent[];
+  /** Game total after this play. */
+  points: number;
 }
 
 export interface SimulationConfigInput {
@@ -134,6 +166,7 @@ export interface MoveResult {
 
 export interface PlayRecord extends MoveResult {
   moveNumber: number;
+  manager?: PlayManager;
 }
 
 export interface GameEndResult {
@@ -344,7 +377,8 @@ export async function createCpuGame(
   teamId: string,
   club: Club,
   tier: GameTier = 'arcade',
-  simInput?: SimulationConfigInput
+  simInput?: SimulationConfigInput,
+  managerConfig: ManagerConfig = configFor(newCareer(), false)
 ): Promise<Game> {
   const lineup = await getClubLineup(club);
   if (!lineup) {
@@ -382,6 +416,7 @@ export async function createCpuGame(
     startedAt: now,
     simulation: createSimulationConfig(simInput),
     recentPlays: [],
+    manager: createManagerState(managerConfig),
   };
 
   await gameRepository.create(game);
@@ -516,7 +551,7 @@ async function applyMove(game: Game, input: MoveInput): Promise<MoveResult> {
   };
 
   // Resolve the at-bat (passes rules for tier-gated modifiers)
-  const outcome = resolveAtBat(batterStats, pitcherStats, input.diceRolls, nextRandom(game), game.rules, gameContext);
+  const outcome = resolveAtBat(batterStats, pitcherStats, input.diceRolls, nextRandom(game), game.rules, gameContext, input.tilt ?? 0);
 
   // Advance runners
   const baseState = { bases: state.bases, outs: state.outs };
@@ -674,7 +709,7 @@ function finish(game: Game, winnerId: string, reason: GameEndReason): GameEndRes
  * Take the current player's turn: roll server-side, resolve the at-bat, end
  * the game if it's over, and persist it all as one versioned write.
  */
-export async function playTurn(gameId: string, userId: string): Promise<TurnResult> {
+export async function playTurn(gameId: string, userId: string, call?: CallInput): Promise<TurnResult> {
   const game = await loadForParticipant(gameId, userId);
   if (game.status !== 'active') {
     throw new GameError('game_not_active', 'Game is not active', 400);
@@ -685,8 +720,55 @@ export async function playTurn(gameId: string, userId: string): Promise<TurnResu
 
   const d1 = Math.floor(nextRandom(game) * 6) + 1;
   const d2 = Math.floor(nextRandom(game) * 6) + 1;
-  const result = await applyMove(game, { diceRolls: [d1, d2] });
+
+  // Against the computer the player manages the home club: a call answered
+  // for the pending moment tilts this at-bat, as do coaches and difficulty
+  const manager = game.opponent === 'cpu' ? game.manager : undefined;
+  const before = game.state!;
+  const userBatting = !before.isTopOfInning;
+  const moment = manager?.pending ?? null;
+  let grade: Grade | undefined;
+  if (manager && moment) {
+    if (call && call.id === moment.id && isGrade(call.grade)) grade = call.grade;
+    manager.calls[grade ?? 'skipped'] += 1;
+  }
+
+  const result = await applyMove(game, {
+    diceRolls: [d1, d2],
+    tilt: manager ? tiltFor(manager.config, userBatting, grade) : 0,
+  });
   const play: PlayRecord = { ...result, moveNumber: game.simulation!.turnIndex };
+
+  if (manager) {
+    const after = result.newState;
+    const halfEnded = before.outs + result.outsRecorded >= 3;
+    const events = scorePlay({
+      outcome: result.outcome,
+      runsScored: result.runsScored,
+      userBatting,
+      call: grade,
+      cleanInning: !userBatting && halfEnded && (after.inningScores?.[before.inning - 1]?.[0] ?? 0) === 0,
+    });
+    if (after.isGameOver) {
+      const won = after.scores[1] > after.scores[0];
+      events.push(...scoreResult(won, after.scores, userBatting && result.runsScored > 0));
+    }
+    bank(manager, events);
+    play.manager = {
+      call: moment && grade ? { kind: moment.kind, grade } : undefined,
+      events,
+      points: manager.points,
+    };
+
+    // Line up the next call. The seed comes from the turn number so asking
+    // never disturbs a deterministic game's dice
+    const turn = game.simulation!.turnIndex;
+    manager.pending = nextMoment(after, manager, turn, ((turn * 2654435761) % 1_000_003) / 1_000_003);
+    if (manager.pending) {
+      manager.momentsOffered += 1;
+      manager.lastMomentTurn = turn;
+    }
+  }
 
   game.recentPlays = [...(game.recentPlays ?? []), play].slice(-RECENT_PLAYS_LIMIT);
 
@@ -697,6 +779,16 @@ export async function playTurn(gameId: string, userId: string): Promise<TurnResu
   }
 
   await saveOrConflict(game);
+
+  // Bank the game into the manager's career once the result is safely stored
+  if (manager && game.status === 'completed') {
+    manager.report = await recordGame(game.homeUserId, {
+      points: manager.points,
+      won: game.winnerId === game.homeUserId,
+      counts: manager.config.career,
+    });
+    await saveOrConflict(game);
+  }
 
   // History is best effort: the versioned game row above is the source of truth
   try {
@@ -734,6 +826,13 @@ export async function endGame(
 
   const result = finish(game, winnerId, reason);
   await saveOrConflict(game);
+
+  // Walking out on the computer is a loss on the manager's record, with no points
+  if (game.opponent === 'cpu' && game.manager && !game.manager.report && winnerId === CPU_USER_ID) {
+    game.manager.pending = null;
+    game.manager.report = await recordGame(game.homeUserId, { points: 0, won: false, counts: false });
+    await saveOrConflict(game);
+  }
   await notifyGameUpdated(gameId, game.version!);
   return result;
 }
