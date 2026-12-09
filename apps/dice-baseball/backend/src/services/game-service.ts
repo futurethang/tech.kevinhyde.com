@@ -766,6 +766,7 @@ export async function playTurn(gameId: string, userId: string, call?: CallInput)
     manager.pending = nextMoment(after, manager, turn, ((turn * 2654435761) % 1_000_003) / 1_000_003);
     if (manager.pending) {
       manager.momentsOffered += 1;
+      manager.offeredBySide[manager.pending.side] += 1;
       manager.lastMomentTurn = turn;
     }
   }

@@ -96,10 +96,10 @@ function Ladder({ summary }: { summary: CareerSummary }) {
                 }`}
               >
                 <div className="min-w-0 flex-1">
-                  <p className="font-varsity text-lg leading-tight truncate" style={{ textTransform: 'none' }}>
+                  <p className="font-varsity text-[17px] leading-tight" style={{ textTransform: 'none' }}>
                     {stage.name}
                   </p>
-                  <p className="text-sm truncate">{next ? stage.blurb : won ? `Beat the ${club?.nickname ?? stage.clubId}` : `vs ${club?.nickname ?? stage.clubId}`}</p>
+                  <p className={`text-sm ${next ? '' : 'truncate'}`}>{next ? stage.blurb : won ? `Beat the ${club?.nickname ?? stage.clubId}` : `vs ${club?.nickname ?? stage.clubId}`}</p>
                 </div>
                 {club && <ClubBadge club={club} size={40} className={stage.status === 'locked' ? 'opacity-40 grayscale' : ''} />}
               </div>

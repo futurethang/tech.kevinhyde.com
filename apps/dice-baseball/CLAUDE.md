@@ -90,6 +90,7 @@ All specifications are in the `docs/` folder:
 | `FUTURE-ROADMAP.md` | Prioritized feature backlog aligned to tier delivery phases |
 | `GAME-FEEL.md` | How every roll should feel: the five beats, reward tiers, honesty rules, sound and visual direction, decision log |
 | `SOUND-CUE-SHEET.md` | Every sound cue: where it fires, its brief, and a generation prompt for replacing the placeholder |
+| `ARCADE-MANAGER.md` | Solo play: manager's calls, points, front office, pennant chase, tuning numbers |
 | `IDEAS.md` | Unsorted ideas inbox: each idea as given, what it touches, what's open. Sorted ideas move to `FUTURE-ROADMAP.md` |
 
 **Before changing the game screen, dice, sounds or celebrations, read `GAME-FEEL.md`** and add to its decision log when you change a rule. Stage any moment and audition sounds in the FX Lab at `/lab`.
@@ -927,7 +928,10 @@ POST /api/games/join
 ### Game sync (replaces WebSocket events)
 
 ```
-POST /api/games/:id/roll       take your turn (server rolls) → { play, game }
+POST /api/games/:id/roll       take your turn (server rolls) → { play, game }; body { call } answers a manager's call
+POST /api/games/cpu            { teamId, career: true } → next pennant-chase game
+GET  /api/career               points, rank, ladder, front office
+POST /api/career/upgrades/:key spend points on one upgrade level
 POST /api/games/:id/heartbeat  every 5s; forfeits an opponent silent for 60s
 POST /api/games/:id/forfeit
 Realtime channel game:<id>     broadcast "updated" { version } → refetch; presence

@@ -80,6 +80,8 @@ export interface ManagerState {
   config: ManagerConfig;
   pending: Moment | null;
   momentsOffered: number;
+  /** Calls offered on each side of the ball, so the puzzles take turns. */
+  offeredBySide: Record<Moment['side'], number>;
   lastMomentTurn: number;
   points: number;
   tally: Record<PointKind, number>;
@@ -92,6 +94,7 @@ export function createManagerState(config: ManagerConfig): ManagerState {
     config,
     pending: null,
     momentsOffered: 0,
+    offeredBySide: { batting: 0, fielding: 0 },
     lastMomentTurn: -COOLDOWN_TURNS,
     points: 0,
     tally: { baseball: 0, call: 0, result: 0 },
@@ -105,6 +108,8 @@ export function isGrade(value: unknown): value is Grade {
 
 /** How much the coming at-bat matters, and the reason shown to the player. */
 export function leverage(state: GameState): { score: number; reason: string } {
+  // The bottom half is the manager's club at bat: their chance, not their jam
+  const batting = !state.isTopOfInning;
   const [first, second, third] = state.bases;
   const risp = second || third;
   const late = state.inning >= 7 && Math.abs(state.scores[0] - state.scores[1]) <= 2;
@@ -112,9 +117,9 @@ export function leverage(state: GameState): { score: number; reason: string } {
 
   let reason = 'Big spot';
   if (first && second && third) reason = 'Bases loaded';
-  else if (risp && state.outs === 2) reason = 'Two-out jam';
+  else if (risp && state.outs === 2) reason = batting ? 'Two-out rally' : 'Two-out jam';
   else if (late && risp) reason = 'Late and close';
-  else if (risp) reason = 'Runner in scoring position';
+  else if (risp) reason = batting ? 'Ducks on the pond' : 'Runner in scoring position';
   else if (late) reason = 'Late and close';
   return { score, reason };
 }
@@ -133,6 +138,10 @@ export function nextMoment(state: GameState, manager: ManagerState, turnIndex: n
   if (state.inning < 9 && manager.momentsOffered >= Math.ceil((state.inning / 9) * config.momentBudget)) return null;
 
   const side: Moment['side'] = state.isTopOfInning ? 'fielding' : 'batting';
+  // The visitors bat first every inning and would take every call; until
+  // late in the game neither side may run more than one ahead of the other
+  const other = side === 'batting' ? 'fielding' : 'batting';
+  if (state.inning < 8 && manager.offeredBySide[side] > manager.offeredBySide[other]) return null;
   const kinds = MOMENT_KINDS[side].filter((kind) => config.kinds.includes(kind));
   if (kinds.length === 0) return null;
 
@@ -143,7 +152,7 @@ export function nextMoment(state: GameState, manager: ManagerState, turnIndex: n
 
   return {
     id: turnIndex,
-    kind: kinds[manager.momentsOffered % kinds.length],
+    kind: kinds[manager.offeredBySide[side] % kinds.length],
     side,
     reason: score >= 2 ? reason : 'Set the tone',
     seed: Math.floor(random * 1_000_000),

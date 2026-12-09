@@ -154,9 +154,7 @@ export function Home() {
                   <p className="font-varsity text-xl leading-tight truncate" style={{ textTransform: 'none' }}>
                     {stage.name}
                   </p>
-                  <p className="text-sm text-[var(--color-ink-soft)] truncate">
-                    vs {stageClub?.nickname ?? stage.clubId} · {stage.blurb}
-                  </p>
+                  <p className="text-sm text-[var(--color-ink-soft)]">vs {stageClub?.nickname ?? stage.clubId}</p>
                 </div>
               </div>
             )}
@@ -198,7 +196,7 @@ export function Home() {
               {summary.rank.level}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block font-varsity text-xl leading-tight truncate" style={{ textTransform: 'none' }}>
+              <span className="block font-varsity text-xl leading-tight" style={{ textTransform: 'none' }}>
                 {summary.rank.title}
               </span>
               <span className="block text-sm text-[var(--color-ink-soft)]">
@@ -207,7 +205,9 @@ export function Home() {
                   : 'Clubhouse: your rank, the pennant chase, upgrades'}
               </span>
             </span>
-            <span className="font-cond font-extrabold uppercase text-[var(--color-blue)]">Open →</span>
+            <span className="font-varsity text-2xl text-[var(--color-blue)]" aria-hidden>
+              →
+            </span>
           </Link>
         )}
 

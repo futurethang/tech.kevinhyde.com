@@ -46,11 +46,13 @@ describe('leverage', () => {
   it('rates a runner in scoring position as a big spot', () => {
     const result = leverage(state({ bases: [false, true, false] }));
     expect(result.score).toBeGreaterThanOrEqual(2);
-    expect(result.reason).toBe('Runner in scoring position');
+    expect(result.reason).toBe('Ducks on the pond');
+    expect(leverage(state({ isTopOfInning: true, bases: [false, true, false] })).reason).toBe('Runner in scoring position');
   });
 
   it('names a two-out jam and a loaded bag', () => {
-    expect(leverage(state({ bases: [false, false, true], outs: 2 })).reason).toBe('Two-out jam');
+    expect(leverage(state({ bases: [false, false, true], outs: 2 })).reason).toBe('Two-out rally');
+    expect(leverage(state({ isTopOfInning: true, bases: [false, false, true], outs: 2 })).reason).toBe('Two-out jam');
     expect(leverage(state({ bases: [true, true, true] })).reason).toBe('Bases loaded');
   });
 
@@ -72,7 +74,10 @@ describe('nextMoment', () => {
     const manager = { ...createManagerState(config), momentsOffered: 1, lastMomentTurn: 0 };
     const jam = state({ isTopOfInning: true, bases: [false, true, true] });
     expect(nextMoment({ ...jam, inning: 1 }, manager, 10, 0.2)).toBeNull();
-    expect(nextMoment(jam, manager, 10, 0.2)).toMatchObject({ side: 'fielding', kind: 'shift' });
+    expect(nextMoment(jam, manager, 10, 0.2)).toMatchObject({ side: 'fielding', kind: 'moundVisit' });
+    const second = { ...manager, offeredBySide: { batting: 1, fielding: 1 } };
+    expect(nextMoment(jam, second, 10, 0.2)?.kind).toBe('shift');
+    expect(nextMoment({ ...jam, isTopOfInning: false }, second, 10, 0.2)?.kind).toBe('signs');
     expect(nextMoment(state(), manager, 10, 0.2)).toBeNull();
   });
 
@@ -86,6 +91,14 @@ describe('nextMoment', () => {
     expect(nextMoment(spot, { ...manager, momentsOffered: 2 }, 30, 0.2)).toBeNull();
     expect(nextMoment({ ...spot, inning: 9 }, { ...manager, momentsOffered: 5 }, 30, 0.2)).not.toBeNull();
     expect(nextMoment({ ...spot, isGameOver: true }, manager, 30, 0.2)).toBeNull();
+  });
+
+  it('keeps the calls even between batting and fielding until late', () => {
+    const jam = state({ isTopOfInning: true, inning: 5, bases: [false, true, true] });
+    const lopsided = { ...createManagerState(config), momentsOffered: 2, lastMomentTurn: 0, offeredBySide: { batting: 0, fielding: 2 } };
+    expect(nextMoment(jam, lopsided, 20, 0.2)).toBeNull();
+    expect(nextMoment({ ...jam, isTopOfInning: false }, lopsided, 20, 0.2)).not.toBeNull();
+    expect(nextMoment({ ...jam, inning: 8 }, lopsided, 20, 0.2)).not.toBeNull();
   });
 
   it('only uses the calls the manager has been taught', () => {
