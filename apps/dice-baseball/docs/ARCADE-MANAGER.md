@@ -105,6 +105,31 @@ fixture, so the matchup itself leans to the computer):
 - `POST /api/career/upgrades/:key` — buy one level.
 - `POST /api/dev/career { userId, career }` — dev only: jump a career anywhere.
 
+## On the game screen
+
+The game screen is the roll show from [`GAME-FEEL.md`](./GAME-FEEL.md); the
+manager's furniture follows its rules.
+
+- **Timing.** The server answers a roll with the play, its points and the next
+  call together. The screen holds all three until that play's show has settled
+  (or been skipped): the points total and the pay-out pops are released by the
+  show store on the stamp (`points`, `pop` in `fx/showStore.ts`), and the call
+  opens 750 ms after the show ends. `fx/__tests__/managerShow.test.ts` guards
+  this.
+- **The throw.** Answering a call (or "Let them play") throws the dice at
+  once; the puzzle stands in for hold-to-shake. The CPU does not bat while a
+  call is waiting, and a tap on the field opens the call.
+- **Sound.** Borrowed cues, no new ones: `organ.stab` + `crowd.ohh` when a call
+  opens, `ui.tap` on "Make the call", `total.pop` at four pitches for the
+  signs, `mitt.pop` / `bat.tock` for a puzzle answered well or badly,
+  `ball.whoosh` as the spray chart flashes, `stamp.thud` for the grade with
+  `chime.run` (perfect, good) or `organ.womp` (miss), and one `chime.run` per
+  pay-out line as a play lands.
+- **Opener and final.** "Play ball!" is billed with the stage ("Game 4 of 9 ·
+  Dog Days"). The final screen adds the clubhouse report under the box score,
+  "Next game" / "Run it back", and "Spend points".
+- **FX Lab.** `/lab` has a chip for each call, to try the puzzles and hear them.
+
 ## Left open on purpose
 
 - **Dugout tricks.** The Clubhouse shows a locked "Equipment room" slot. One-use
@@ -112,4 +137,6 @@ fixture, so the matchup itself leans to the computer):
   plus a second kind of input on the roll, alongside `call`.
 - **More puzzles.** A new `MomentKind` needs a line in `MOMENT_KINDS`, a
   component in `frontend/src/components/manager/` and a case in `MomentOverlay`.
-- **Sound.** None yet; `research/dice-baseball-audio` is exploring it.
+- **Produced sound.** The calls reuse the roll show's synthesized placeholders.
+  When `SOUND-CUE-SHEET.md` cues are replaced with produced audio, decide
+  whether the calls deserve cues of their own.

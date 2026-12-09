@@ -176,6 +176,12 @@ The juice exaggerates feelings. It never lies about facts.
 - **H3.** No fake skill. Holding to shake is a ritual; nothing says or implies
   it changes the result. No power meter.
 - **H4.** Meters (crowd noise, rally) never claim to change the odds.
+- **H6.** Real skill is labelled, and real. A manager's call
+  (`ARCADE-MANAGER.md`) is the one place the player changes the odds: the
+  briefing says what each grade is worth before the puzzle starts, the grade
+  goes to the server with the roll, and the server applies exactly that. It is
+  a separate moment between shows, never part of the pull, so H3 still holds
+  for the shake.
 - **H5.** No real money, no purchases, no countdown pressure near a reward
   moment. We borrow the feel of a slot machine, not its business model.
 
@@ -302,7 +308,8 @@ The more common the moment, the subtler the buzz. Android only:
 - Shake-to-roll with the phone's motion sensor (iOS needs a permission
   prompt).
 - Real announcer recordings and produced SFX (the cue sheet is the brief).
-- Management screens: this pass is the gameplay loop only.
+- Sounds made for the manager's calls: they borrow existing cues for now (see
+  the decision log).
 
 ---
 
@@ -310,6 +317,23 @@ The more common the moment, the subtler the buzz. Android only:
 
 Newest first. Record the *why*, so later sessions don't undo a choice by
 accident.
+
+- **2026-12-09: Manager's calls live between shows, and their points ride the
+  show.** The manager update (`ARCADE-MANAGER.md`) was built on the old game
+  screen and stacked onto this one. Three rules came out of putting them
+  together. (1) The server offers the next call in the same answer as the
+  play before it, so the call, the "calls left" diamonds and the points total
+  all wait for that play's show to settle: showing them early would give away
+  the result (H2). The show store carries each play's pay-out and releases it
+  on the stamp, with one chime per line; a skip counts it at once. (2) The
+  puzzle is the wind-up: when a call is answered or passed up the dice are
+  thrown straight away, with no second hold-to-shake, and the CPU's breath
+  waits while a call is open. (3) No new cues: the call opens on `organ.stab`
+  and `crowd.ohh`, the signs are notes of `total.pop`, grades land on
+  `stamp.thud` with `chime.run` or `organ.womp`. The cue sheet says where each
+  cue fires in the roll; these extra uses are listed in `ARCADE-MANAGER.md`.
+  The opener card carries the pennant-chase stage ("Game 4 of 9 · Dog Days")
+  instead of a second title card. Every puzzle can be tried in the FX Lab.
 
 - **2026-12-08: The other side's at-bats play at full length; a tap moves
   things along.** In play-testing, "Normal" felt rushed: CPU plays at 75% with

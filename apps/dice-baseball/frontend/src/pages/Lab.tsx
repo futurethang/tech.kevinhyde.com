@@ -12,6 +12,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Ballpark, FxOverlay, GameOver, ReelPair, RollButton, SoundToggle } from '../components/game';
+import { MomentOverlay } from '../components/manager';
+import type { Moment as ManagerCall } from '../types';
 import { audio } from '../fx/audio/engine';
 import { CUE_IDS, type CueId } from '../fx/audio/cueIds';
 import { CUE_SHEET } from '../fx/audio/cueSheet';
@@ -105,6 +107,15 @@ const BED_LEVELS: [string, number][] = [
   ['On its feet', 0.9],
 ];
 
+/** One of each manager's call, to try the puzzles and their sounds (docs/ARCADE-MANAGER.md) */
+const CALLS: Array<{ label: string; moment: Omit<ManagerCall, 'id' | 'seed'> }> = [
+  { label: 'Green light', moment: { kind: 'greenLight', side: 'batting', reason: 'Ducks on the pond', level: 2, ease: 0 } },
+  { label: 'Flash the signs', moment: { kind: 'signs', side: 'batting', reason: 'Two-out rally', level: 2, ease: 0 } },
+  { label: 'Mound visit', moment: { kind: 'moundVisit', side: 'fielding', reason: 'Two-out jam', level: 2, ease: 0 } },
+  { label: 'Set the defence', moment: { kind: 'shift', side: 'fielding', reason: 'Runner in scoring position', level: 2, ease: 0 } },
+  { label: 'Set the defence (hard)', moment: { kind: 'shift', side: 'fielding', reason: 'Late and close', level: 5, ease: 0 } },
+];
+
 function Chip({ active, onClick, children, testId }: { active: boolean; onClick: () => void; children: ReactNode; testId?: string }) {
   return (
     <button
@@ -126,6 +137,7 @@ export function Lab() {
   const [momentId, setMomentId] = useState(MOMENTS[0].id);
   const [fast, setFast] = useState(false);
   const [final, setFinal] = useState<'win' | 'loss' | null>(null);
+  const [call, setCall] = useState<ManagerCall | null>(null);
   const [bed, setBed] = useState(BED_LEVELS[0][0]);
   const moment = MOMENTS.find((m) => m.id === momentId) ?? MOMENTS[0];
   const momentRef = useRef(moment);
@@ -278,6 +290,22 @@ export function Lab() {
           </div>
         </section>
 
+        <section className="mt-5" data-testid="lab-calls">
+          <h2 className="font-cond font-extrabold uppercase text-xs tracking-[0.18em] text-[var(--color-ink-soft)]">Manager&rsquo;s calls</h2>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {CALLS.map((c, i) => (
+              <Chip
+                key={c.label}
+                active={false}
+                onClick={() => !busy && setCall({ ...c.moment, id: Date.now(), seed: Math.floor(Math.random() * 1e6) })}
+                testId={`lab-call-${i}`}
+              >
+                {c.label}
+              </Chip>
+            ))}
+          </div>
+        </section>
+
         <section className="mt-8" data-testid="lab-sounds">
           <h2 className="font-varsity text-3xl" style={{ textTransform: 'none' }}>
             Sounds
@@ -372,6 +400,8 @@ export function Lab() {
       </div>
 
       <FxOverlay />
+
+      {call && <MomentOverlay key={call.id} moment={call} onDone={() => setCall(null)} />}
     </div>
   );
 }

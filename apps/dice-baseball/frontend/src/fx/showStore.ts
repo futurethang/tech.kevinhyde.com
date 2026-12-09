@@ -244,7 +244,7 @@ export const useShowStore = create<ShowStore>((set, get) => {
       calls: [call, ...calls.filter((c) => c.id !== call.id)].slice(0, 12),
       highlights: nextHighlights,
       points: get().points + (show.manager?.points ?? 0),
-      pop: paid.length ? { key: show.id, events: paid } : get().pop,
+      pop: paid.length ? { key: show.id, events: paid } : null,
     });
   }
 
