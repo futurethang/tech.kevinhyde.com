@@ -782,7 +782,7 @@ export async function playTurn(gameId: string, userId: string, call?: CallInput)
   await saveOrConflict(game);
 
   // Bank the game into the manager's career once the result is safely stored
-  if (manager && game.status === 'completed') {
+  if (manager && result.newState.isGameOver) {
     manager.report = await recordGame(game.homeUserId, {
       points: manager.points,
       won: game.winnerId === game.homeUserId,
