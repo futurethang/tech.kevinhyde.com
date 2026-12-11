@@ -18,7 +18,7 @@ html, body { height: 100%; background: var(--bg); color: var(--ink); }
 html { font-family: var(--serif); -webkit-text-size-adjust: 100%; }
 html:not(.revealed), html:not(.revealed) body { overflow: hidden; overscroll-behavior: none; }
 
-.stage { position: fixed; inset: 0; overflow: hidden; }
+.stage { position: fixed; inset: 0; overflow: hidden; background-color: var(--bg); background-repeat: no-repeat; }
 .revealed .stage { position: relative; inset: auto; min-height: 100dvh; overflow: visible; }
 
 /* ------------------------------------------------------------ the clue -- */
@@ -31,12 +31,13 @@ html:not(.revealed), html:not(.revealed) body { overflow: hidden; overscroll-beh
 }
 .clue.ready { visibility: visible; }
 .clue.leaving > * { opacity: 0; transition: opacity 0.35s ease; }
-.revealed .clue { position: relative; inset: auto; min-height: 100dvh; }
+.revealed .clue { position: relative; inset: auto; min-height: 100dvh; --photo-max: 70vh !important; }
+[data-fx='steam'] .clue, [data-fx='frost'] .clue { text-shadow: 0 1px 6px rgb(0 0 0 / 0.75); }
 #clue-title { font-size: 1.3em; line-height: 1.15; font-weight: 700; color: var(--accent); text-wrap: balance; }
 #clue-body { white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
 #clue-body strong { font-weight: 800; color: var(--accent); }
-#clue-photo { margin-top: 0.4em; }
-#clue-photo img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border-radius: 6px; box-shadow: 0 6px 30px rgb(0 0 0 / 0.35); }
+#clue-photo { margin-top: 0.4em; flex: none; }
+#clue-photo img { display: block; max-width: 100%; max-height: var(--photo-max, 34vh); margin: 0 auto; border-radius: 6px; box-shadow: 0 6px 30px rgb(0 0 0 / 0.35); }
 
 .revealed #clue-title span { opacity: 0; animation: type 0.01s linear forwards; }
 .revealed #clue-body, .revealed #clue-photo { opacity: 0; animation: rise 0.9s ease forwards; }
@@ -59,7 +60,33 @@ html:not(.revealed), html:not(.revealed) body { overflow: hidden; overscroll-beh
 }
 .landing.gone { opacity: 0; transform: translateY(-12px); }
 .landing h1 { font-size: clamp(3rem, 17vw, 6rem); font-weight: 900; line-height: 1; letter-spacing: 0.04em; text-transform: uppercase; text-shadow: 0 1px 0 rgb(255 255 255 / 0.45); }
-.landing p { margin-top: 0.7rem; font-size: clamp(1rem, 4.6vw, 1.4rem); font-weight: 600; text-shadow: 0 1px 0 rgb(255 255 255 / 0.4); }
+.landing p { margin: 0.7rem auto 0; max-width: 17em; padding: 0 1rem; font-size: clamp(1.05rem, 4.8vw, 1.4rem); line-height: 1.3; font-weight: 700; text-shadow: 0 1px 0 rgb(255 255 255 / 0.4); text-wrap: balance; }
+/* Shown again if they stop early: just the instruction, on a pill so it reads over cleared glass. */
+.landing.again h1 { display: none; }
+.landing.again p { display: table; padding: 0.6rem 1rem; border-radius: 14px; background: rgb(0 0 0 / 0.72); color: #fff; text-shadow: none; }
+
+/* A fingertip that shows the motion: rubbing back and forth, or holding and drifting for the candle. */
+.finger {
+  position: absolute; left: 50%; top: 40vh; width: 54px; height: 54px; margin-left: -27px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.55) 60%, rgb(255 255 255 / 0.25));
+  border: 2px solid rgb(0 0 0 / 0.55); box-shadow: 0 0 0 8px rgb(255 255 255 / 0.22), 0 6px 14px rgb(0 0 0 / 0.35);
+  animation: rub 2.2s ease-in-out infinite;
+}
+[data-fx='candle'] .finger { animation: hold 5s ease-in-out infinite; }
+@keyframes rub {
+  0% { transform: translate(-28vw, 0); }
+  25% { transform: translate(28vw, 3vh); }
+  50% { transform: translate(-28vw, 6vh); }
+  75% { transform: translate(28vw, 9vh); }
+  100% { transform: translate(-28vw, 0); }
+}
+@keyframes hold {
+  0% { transform: translate(-24vw, 4vh) scale(1.25); opacity: 0; }
+  8% { transform: translate(-24vw, 4vh) scale(1); opacity: 1; }
+  30% { transform: translate(-24vw, 4vh) scale(1); }
+  90% { transform: translate(24vw, 6vh) scale(1); opacity: 1; }
+  100% { transform: translate(24vw, 6vh) scale(1.25); opacity: 0; }
+}
 
 /* ------------------------------------------------------------- chrome -- */
 .mute, .status button {
@@ -77,4 +104,5 @@ html:not(.revealed), html:not(.revealed) body { overflow: hidden; overscroll-beh
 
 @media (prefers-reduced-motion: reduce) {
   .revealed #clue-body, .revealed #clue-photo, .revealed #clue-title span { animation-duration: 0.01s; animation-delay: 0s !important; }
+  .finger { animation-duration: 6s; }
 }

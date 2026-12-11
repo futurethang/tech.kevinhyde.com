@@ -5,7 +5,6 @@
 import { FULLSCREEN_VS, STAMP_VS, stampFS, SPRITE_VS, SPRITE_FS, DROP_VS, DROP_FS } from './glsl.js';
 
 const GRID = 32; // the mask is sampled down to GRID x GRID to measure progress
-const FINISH_AT = 0.55;
 const MAX_STAMPS = 256;
 const MAX_SPRITES = 1400;
 const MAX_DROPS = 700;
@@ -58,12 +57,15 @@ const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
  * @param {object} o
  * @param {HTMLCanvasElement} o.canvas
  * @param {object} o.effect      one of the effect modules
- * @param {() => HTMLCanvasElement} o.buildAux  rasterises the clue text and team letter
+ * @param {() => {aux:HTMLCanvasElement, photo:HTMLCanvasElement}} o.buildAux  rasterises the clue, team letter and photo
+ * @param {{x:number,y:number,r:number,color:string,w:number}[]} [o.lights]  lights behind the glass
  * @param {{bg:string, ink:string}} o.theme
  * @param {object} o.audio
  * @param {() => void} o.onReady      the cover is hiding the clue; safe to show the text
  * @param {() => void} o.onFirstTouch
- * @param {() => void} o.onFinishStart
+ * @param {() => void} o.onTouch       every press
+ * @param {(cleared:number) => void} o.onProgress  a few times a second
+ * @param {() => void} o.onFinishStart  only ever caused by finishNow()
  * @param {() => void} o.onDone       flourish over; remove the canvas
  * @returns {{finishNow():void, dispose():void, resize():void} | null} null if WebGL2 is unavailable
  */
@@ -149,11 +151,11 @@ export function createReveal(o) {
   const grid = new Uint8Array(GRID * GRID * 4);
   let gridValid = false;
 
-  const auxTex = gl.createTexture();
-  function uploadAux() {
-    const source = o.buildAux();
-    gl.bindTexture(gl.TEXTURE_2D, auxTex);
+  const auxTex = gl.createTexture(), photoTex = gl.createTexture();
+  function upload(tex, source) {
+    gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -161,6 +163,18 @@ export function createReveal(o) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
+  function uploadAux() {
+    const { aux, photo } = o.buildAux();
+    upload(auxTex, aux);
+    upload(photoTex, photo);
+  }
+
+  // Lights behind the glass, as the shaders want them (y up).
+  const lightPos = new Float32Array(32), lightCol = new Float32Array(24);
+  (o.lights || []).slice(0, 8).forEach((l, i) => {
+    lightPos.set([l.x, 1 - l.y, l.r, l.w], i * 4);
+    lightCol.set(hex(l.color), i * 3);
+  });
 
   function measure() {
     const rect = canvas.getBoundingClientRect();
@@ -199,6 +213,7 @@ export function createReveal(o) {
     pointer: { x: 0, y: 0 }, // last position, CSS px from the top left
     speed: 0,          // eased px/s
     finishing: false,
+    cleared: 0,        // fraction of the clue area uncovered so far
     audio,
     /** Queue a brush segment for this frame (CSS px from the top left). */
     stamp(ax, ay, bx, by, radius, strength = 1, seed = Math.random()) {
@@ -243,6 +258,7 @@ export function createReveal(o) {
     ctx.down = true;
     ctx.pointer = p;
     if (!touched) { touched = true; o.onFirstTouch?.(); }
+    o.onTouch?.();
     effect.onDown?.(ctx, p);
   }
   function onMove(e) {
@@ -277,6 +293,10 @@ export function createReveal(o) {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.uniform1i(p.loc('uMask'), 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, auxTex); gl.uniform1i(p.loc('uAux'), 1);
     if (dropTarget) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, dropTarget.tex); gl.uniform1i(p.loc('uDrops'), 2); }
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, photoTex); gl.uniform1i(p.loc('uPhoto'), 3);
+    gl.uniform4fv(p.loc('uLight[0]'), lightPos);
+    gl.uniform3fv(p.loc('uLightCol[0]'), lightCol);
+    gl.uniform1f(p.loc('uScale'), canvas.width / W);
     gl.uniform2f(p.loc('uSize'), W, H);
     gl.uniform2f(p.loc('uTexel'), 1 / maskA.w, 1 / maskA.h);
     gl.uniform1f(p.loc('uTime'), ctx.time);
@@ -445,10 +465,12 @@ export function createReveal(o) {
 
     if (!ready && ctx.time * 1000 >= (effect.introMs || 0) && ctx.frame > 2) { ready = true; o.onReady?.(); }
 
-    // 6. A few times a second, measure how much has been cleared.
+    // 6. A few times a second, measure how much has been cleared. Nothing
+    //    happens by itself when it gets high: the cover only goes where it is rubbed.
     if (!ctx.finishing && ready && now - lastSample > 250) {
       lastSample = now;
-      if (sampleMask() >= FINISH_AT && touched) startFinish();
+      ctx.cleared = sampleMask();
+      o.onProgress?.(ctx.cleared);
     }
     if (ctx.finishing && !done && finishT >= effect.finishSeconds) { done = true; o.onDone?.(); }
   }
@@ -456,6 +478,7 @@ export function createReveal(o) {
 
   return {
     finishNow: () => finishNow(false),
+    isDown: () => ctx.down,
     /** The part of the stage (uv, from the top left) that counts toward progress. */
     setRegion(r) { region = r; },
     resize() { measure(); uploadAux(); },

@@ -13,6 +13,64 @@ float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
 float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*vnoise(p); p=p*2.03+17.1; a*=.5; } return s; }
 `;
 
+// Scattered beads of water. xy: vector to the nearest bead centre (in cells),
+// z: distance to it, w: that bead's random id.
+export const BEADS = `
+vec4 beads(vec2 p){
+  vec2 g=floor(p), f=fract(p), br=vec2(0.); float md=9., id=0.;
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
+    vec2 o=vec2(float(i),float(j)), r=o+hash22(g+o)-f; float d=dot(r,r);
+    if(d<md){ md=d; br=r; id=hash12(g+o+.5); }
+  }
+  return vec4(br,sqrt(md),id);
+}
+`;
+
+// What is behind the cover, rebuilt in the shader so that water can bend it:
+// the page colour, the lights outside the window, the photo and the clue text.
+// team.js paints the same lights into the page background.
+export const SCENE = `
+uniform sampler2D uPhoto;
+uniform vec4 uLight[8];     // xy: position (uv), z: radius (px), w: strength
+uniform vec3 uLightCol[8];
+vec3 scene(vec2 uv){
+  vec3 c=uBg; vec2 p=uv*uSize;
+  for(int i=0;i<8;i++){
+    float d=distance(p,uLight[i].xy*uSize), r=uLight[i].z;
+    c=mix(c,uLightCol[i],uLight[i].w*exp(-d*d/(r*r)));
+  }
+  vec4 ph=texture(uPhoto,uv);
+  c=mix(c,ph.rgb,ph.a);
+  return mix(c,uInk,texture(uAux,uv).r);
+}
+// The same lights, smeared wide: what they do to fog or ice in front of them.
+vec3 glow(vec2 uv){
+  vec3 c=vec3(0.); vec2 p=uv*uSize;
+  for(int i=0;i<8;i++){
+    float d=distance(p,uLight[i].xy*uSize), r=uLight[i].z*2.3;
+    c+=uLightCol[i]*uLight[i].w*exp(-d*d/(r*r));
+  }
+  return c;
+}
+// Running drops are lenses: an upside-down miniature of the scene, a dark
+// upper rim, a bright crescent below, one hard highlight, a soft shadow.
+void drops(inout vec3 col,inout float a,float shade){
+  vec4 d=texture(uDrops,vUv);
+  float sh=texture(uDrops,vUv+vec2(-1.6,2.2)/uSize).a*(1.-d.a);
+  col*=1.-.3*sh*shade;
+  if(d.a<.01) return;
+  vec2 n=d.rg*2.-1.;
+  float rad=d.b*40., rim=dot(n,n), h=sqrt(max(0.,1.-rim));
+  vec3 through=scene(vUv-n*rad*1.75/uSize);
+  through=mix(through,col,.3*shade);
+  through*=mix(1.,.3,smoothstep(.45,1.,rim)*smoothstep(-.3,.7,n.y));
+  through+=vec3(.85,.92,1.)*.55*smoothstep(.5,1.,rim)*smoothstep(0.,-.9,n.y)*(.35+.65*shade);
+  through+=1.5*pow(max(dot(normalize(vec3(n*.9,h+.2)),normalize(vec3(-.45,.55,.7))),0.),70.);
+  col=mix(col,through,d.a);
+  a=mix(a,1.,d.a*.97);
+}
+`;
+
 // Uniforms the engine fills in for the sim and display programs.
 // Positions are in CSS pixels with y pointing UP (p = vUv * uSize).
 export const UNIFORMS = `
@@ -29,6 +87,7 @@ uniform vec2 uOrigin;      // where the flourish starts
 uniform vec2 uPointer;     // last pointer position
 uniform float uHold;       // 0..1, eased, 1 while a finger is down
 uniform vec2 uSeed;        // random per page load
+uniform float uScale;      // canvas pixels per CSS pixel
 uniform vec3 uBg;          // page colours under the cover
 uniform vec3 uInk;
 in vec2 vUv;
@@ -103,10 +162,13 @@ out vec4 outColor;
 void main(){
   float r=length(vQ), ang=atan(vQ.y,vQ.x), seed=vMisc.z;
   vec3 col=vColor.rgb; float a=0.;
-  if(vMisc.y<.5){            // foil flake: ragged chip that flashes as it tumbles
-    float edge=.66+.24*sin(ang*3.+seed*40.)+.08*sin(ang*7.+seed*90.);
-    a=smoothstep(edge,edge-.2,r);
-    col*=.55+.6*abs(sin(vMisc.x*2.3+seed*20.));
+  if(vMisc.y<.5){            // scratch-off shaving: tumbles, silver on top, dull underneath
+    float tumble=cos(vMisc.x*1.7+seed*10.);
+    vec2 q=vec2(vQ.x/max(.22,abs(tumble)),vQ.y);
+    float rq=length(q), aq=atan(q.y,q.x);
+    float edge=.7+.2*sin(aq*3.+seed*40.)+.08*sin(aq*7.+seed*90.);
+    a=smoothstep(edge,edge-.18,rq);
+    col*=tumble>0.?.75+.5*abs(tumble)-.25*q.y:.38;
   } else if(vMisc.y<1.5){    // ice shard: skewed triangle with a bright edge
     float k=(seed-.5)*.7;
     float t=.85-1.7*abs(vQ.x+k*vQ.y);
@@ -129,7 +191,9 @@ layout(location=1) in vec4 aDrop;   // x, y, radius, stretch
 uniform vec2 uSize;
 out vec2 vQ;
 flat out float vStretch;
+flat out float vRadius;
 void main(){
+  vRadius=aDrop.z;
   vec2 p=aDrop.xy+aQuad*aDrop.z*vec2(1.,1.+aDrop.w)+vec2(0.,aDrop.z*aDrop.w);
   vQ=aQuad; vStretch=aDrop.w;
   gl_Position=vec4(p/uSize*2.-1.,0.,1.);
@@ -139,14 +203,13 @@ void main(){
 export const DROP_FS = `${HEAD}
 in vec2 vQ;
 flat in float vStretch;
+flat in float vRadius;
 out vec4 outColor;
 void main(){
   // Taper the top of a running drop into a tail.
   vec2 q=vec2(vQ.x*(1.+vStretch*1.6*max(vQ.y+.2,0.)),vQ.y);
   float r=length(q);
   if(r>1.) discard;
-  float h=sqrt(1.-r*r);
-  vec2 n=q*smoothstep(0.,1.,r);
-  outColor=vec4(n*.5+.5,h,smoothstep(1.,.82,r));
+  outColor=vec4(q*.5+.5,min(vRadius/40.,1.),smoothstep(1.,.86,r));
 }
 `;

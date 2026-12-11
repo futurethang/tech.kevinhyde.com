@@ -1,6 +1,6 @@
 // A team's page. It knows only its own slug (from the address bar) and asks
 // the server for that one clue.
-import { EFFECTS, THEMES } from './reveal/index.js';
+import { EFFECTS, THEMES, LIGHTS } from './reveal/index.js';
 import { createReveal } from './reveal/engine.js';
 import { createFallback } from './reveal/fallback2d.js';
 import { createAudio } from './audio.js';
@@ -29,7 +29,12 @@ async function load() {
     if (!key) throw new Error('Preview only works on the phone that is signed in to the editor.');
     headers.Authorization = `Bearer ${encodeURIComponent(key)}`;
   }
-  const res = await fetch(`${api}/api/clue?slug=${encodeURIComponent(slug)}${preview ? '&preview=1' : ''}`, { headers, cache: 'no-store' });
+  let res;
+  try {
+    res = await fetch(`${api}/api/clue?slug=${encodeURIComponent(slug)}${preview ? '&preview=1' : ''}`, { headers, cache: 'no-store' });
+  } catch {
+    throw new Error('The elves’ workshop is not answering. Check the connection and try again.');
+  }
   if (res.status === 404) throw new Error('This card is not one of ours. Scan it again?');
   if (res.status === 401) throw new Error('Preview needs the editor passphrase. Open the editor and sign in again.');
   if (!res.ok) throw new Error('The elves’ workshop is not answering.');
@@ -48,14 +53,16 @@ function fail(message) {
   statusEl.hidden = false;
 }
 
-/** Shrink the type until the whole clue fits on one screen under the cover. */
+/** Shrink the type, then the photo, until the whole clue fits on one screen under the cover. */
 function fit() {
   let size = Math.min(34, Math.max(20, stage.clientWidth * 0.062));
-  clue.style.fontSize = `${size}px`;
-  while (size > 13 && clue.scrollHeight > clue.clientHeight + 1) {
-    size -= 1;
-    clue.style.fontSize = `${size}px`;
-  }
+  let photo = 34;
+  const apply = () => { clue.style.fontSize = `${size}px`; clue.style.setProperty('--photo-max', `${photo}vh`); };
+  const over = () => clue.scrollHeight > clue.clientHeight + 1;
+  apply();
+  while (size > 15 && over()) { size -= 1; apply(); }
+  while (photo > 16 && over()) { photo -= 2; apply(); }
+  while (size > 11 && over()) { size -= 1; apply(); }
 }
 
 /** The part of the stage the clue occupies, padded, and never tiny. */
@@ -92,15 +99,34 @@ function typeTitle(text) {
   return text.length * step;
 }
 
-function start(data) {
+const rgba = (hexColor, alpha) => `rgba(${[1, 3, 5].map((i) => parseInt(hexColor.slice(i, i + 2), 16)).join(',')},${alpha.toFixed(3)})`;
+
+/** The lights outside the window, as a page background that matches the shaders' exp(-d²/r²). */
+function paintLights() {
+  stage.style.backgroundImage = [...LIGHTS].reverse().map((l) =>
+    `radial-gradient(circle ${l.r * 2}px at ${l.x * 100}% ${l.y * 100}%, ${rgba(l.color, l.w)} 0, ${rgba(l.color, l.w * 0.61)} 35%, ${rgba(l.color, l.w * 0.14)} 70%, ${rgba(l.color, 0)} 100%)`).join(',');
+}
+
+async function start(data) {
   const name = EFFECTS[params.get('fx')] ? params.get('fx') : (EFFECTS[data.effect] ? data.effect : 'steam');
   const effect = EFFECTS[name];
   document.documentElement.dataset.fx = name;
   $('hint').textContent = effect.instruction;
+  if (effect.lights) paintLights();
 
+  // The whole clue, photo included, sits under the cover from the start:
+  // the cover only ever leaves where it is rubbed.
   titleEl.textContent = data.title || '';
   titleEl.hidden = !data.title;
   renderRich(bodyEl, data.body);
+  if (data.photo) {
+    const img = new Image();
+    img.alt = 'Photo clue';
+    img.src = data.photo;
+    photoEl.append(img);
+    photoEl.hidden = false;
+    try { await img.decode(); } catch { /* shown as a broken image at worst */ }
+  }
   fit();
 
   const audio = createAudio(name);
@@ -113,13 +139,20 @@ function start(data) {
   mute.hidden = false;
   mute.addEventListener('click', () => { audio.unlock(); audio.setMuted(!audio.muted); showMute(); });
 
-  let reveal = null;
+  let reveal = null, progress = 0, lastTouch = Infinity, chimed = false, over = false;
   const options = {
     canvas: cover, effect, letter, audio, theme: THEMES[name],
+    lights: effect.lights ? LIGHTS : [],
     buildAux: () => buildAux(stage, clue, letter),
     onReady() { clue.classList.add('ready'); },
-    onFirstTouch() { audio.unlock(); landing.classList.add('gone'); },
-    // The cover comes away from a bare page; the clue then writes itself in.
+    onFirstTouch() { audio.unlock(); },
+    onTouch() { lastTouch = Date.now(); landing.classList.add('gone'); },
+    onProgress(cleared) {
+      progress = cleared;
+      // A small reward for finishing the job. Nothing on screen changes.
+      if (cleared > 0.85 && !chimed) { chimed = true; audio.chime(); }
+    },
+    // Only the "show without the effect" button ends the cover.
     onFinishStart() { audio.finish(); landing.classList.add('gone'); clue.classList.add('leaving'); },
     onDone() { finished(); },
   };
@@ -127,6 +160,15 @@ function start(data) {
   reveal = (wantGl && createReveal(options)) || createFallback(options);
   if (!reveal) { finished(); return; }
   reveal.setRegion(clueRegion(effect.tightRegion));
+
+  // If they stop early, show the moving finger again.
+  const nudge = setInterval(() => {
+    if (reveal.isDown()) lastTouch = Date.now();
+    if (!over && progress < 0.5 && Date.now() - lastTouch > 7000) {
+      landing.classList.add('again');
+      landing.classList.remove('gone');
+    }
+  }, 1000);
 
   // Unlock sound on any touch, including the mute button and the page edge.
   window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
@@ -139,30 +181,22 @@ function start(data) {
   };
   window.addEventListener('resize', onResize);
 
-  let over = false;
   function finished() {
     if (over) return;
     over = true;
+    clearInterval(nudge);
     window.removeEventListener('resize', onResize);
     audio.chime();
     cover.classList.add('gone');
     $('skip').remove();
     setTimeout(() => { reveal?.dispose(); cover.remove(); landing.remove(); }, 900);
 
-    // The cover is gone: present the clue properly.
     document.documentElement.classList.add('revealed');
     clue.classList.add('ready');
     clue.classList.remove('leaving');
     const wait = typeTitle(data.title || '');
     bodyEl.style.animationDelay = `${Math.min(wait, 900) + 150}ms`;
-    if (data.photo) {
-      const img = new Image();
-      img.alt = 'Photo clue';
-      img.src = data.photo;
-      photoEl.append(img);
-      photoEl.hidden = false;
-      photoEl.style.animationDelay = `${Math.min(wait, 900) + 700}ms`;
-    }
+    photoEl.style.animationDelay = `${Math.min(wait, 900) + 700}ms`;
   }
 }
 
