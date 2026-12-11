@@ -38,7 +38,7 @@ export function createFallback(o) {
     if (effect.name === 'scratch') {
       g.fillStyle = 'rgba(255,255,255,.35)';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = `900 ${Math.min(W * 0.95, H * 0.6)}px Georgia, serif`;
+      g.font = `900 ${Math.min(W * 0.95, H * 0.6)}px system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif`;
       g.fillText(letter, W / 2, H * 0.53);
     }
     g.globalCompositeOperation = 'destination-out';
@@ -61,6 +61,7 @@ export function createFallback(o) {
     canvas.setPointerCapture?.(e.pointerId);
     pointers.set(e.pointerId, at(e));
     if (!touched) { touched = true; o.onFirstTouch?.(); }
+    o.onTouch?.();
   });
   canvas.addEventListener('pointermove', (e) => {
     const prev = pointers.get(e.pointerId);
@@ -92,7 +93,8 @@ export function createFallback(o) {
     }
     return total ? hit / total : 0;
   }
-  timer = setInterval(() => { if (touched && !finishing && cleared() >= 0.55) finishNow(); }, 300);
+  // Progress is only reported; the cover never leaves by itself.
+  timer = setInterval(() => { if (!finishing) o.onProgress?.(cleared()); }, 300);
 
   function finishNow() {
     if (finishing) return;
@@ -105,6 +107,7 @@ export function createFallback(o) {
 
   return {
     finishNow,
+    isDown: () => pointers.size > 0,
     setRegion(r) { region = r; },
     resize() { if (!touched) paint(); },
     dispose() { clearInterval(timer); cancelAnimationFrame(raf); },

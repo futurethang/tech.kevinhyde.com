@@ -24,6 +24,19 @@ The editor's **Print QR sheet** button produces the same sheet.
 Add `?fx=steam`, `?fx=frost`, `?fx=scratch` or `?fx=candle` to a team URL to
 try any effect. `?gl=0` forces the Canvas 2D fallback.
 
+## How a team page behaves
+
+- The cover never leaves by itself. Teams uncover the clue (and its photo, if
+  there is one) only where they rub, scratch or warm it.
+- An animated fingertip shows the motion. It hides on the first touch and
+  comes back if they stop for seven seconds with less than half uncovered.
+- The steamy window mists over again lightly where it was wiped, but never
+  enough to hide the clue.
+- Text and photo are sized to fit one screen, because the page cannot scroll
+  under the cover. Very long clues get small type; keep them short.
+- A keyboard and screen-reader button, "Show the clue without the effect",
+  removes the cover. It is invisible until focused.
+
 ## How it is put together
 
 tech.kevinhyde.com is GitHub Pages, which can only serve static files, so
@@ -111,5 +124,5 @@ site/src/xmas/
   edit.js, edit.css   editor
   audio.js            Web Audio synthesis
   text.js             bold parsing; rasterises the clue for the shaders
-  reveal/             engine.js (WebGL2), the four effects, fallback2d.js
+  reveal/             engine.js (WebGL2), the four effects, drops.js (water), fallback2d.js
 ```
