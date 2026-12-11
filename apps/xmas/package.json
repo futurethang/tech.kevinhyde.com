@@ -1,0 +1,10 @@
+{
+  "name": "xmas-api",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Clue API for the /xmas escape room pages. Deployed to Vercel; has no dependencies and no build.",
+  "scripts": {
+    "serve": "node dev-server.mjs"
+  }
+}

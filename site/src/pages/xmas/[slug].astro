@@ -1,0 +1,47 @@
+---
+// One static page per team, at /xmas/<slug>. All four are byte-identical:
+// the page reads its slug from the address bar and asks the API for that
+// team's clue only. Nothing here may put the slug list into the output.
+import { TEAMS, API_BASE } from '../../../../apps/xmas/xmas.config.mjs';
+import '../../xmas/team.css';
+
+export function getStaticPaths() {
+  return TEAMS.map(({ slug }) => ({ params: { slug } }));
+}
+---
+
+<!doctype html>
+<html lang="en" data-api={API_BASE}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#0f1d24" />
+    <title>Team clue</title>
+  </head>
+  <body>
+    <main class="stage" id="stage">
+      <article class="clue" id="clue">
+        <h2 id="clue-title"></h2>
+        <div id="clue-body"></div>
+        <figure id="clue-photo" hidden></figure>
+      </article>
+
+      <canvas id="cover" aria-hidden="true"></canvas>
+
+      <header class="landing" id="landing">
+        <h1>Team <span id="team-letter"></span></h1>
+        <p id="hint"></p>
+      </header>
+
+      <p class="preview-tag" id="preview-tag" hidden>Preview</p>
+      <button class="mute" id="mute" type="button" hidden>Sound on</button>
+      <button class="skip" id="skip" type="button">Show the clue without the effect</button>
+      <div class="status" id="status" role="status" hidden></div>
+    </main>
+    <script>
+      import '../../xmas/team.js';
+    </script>
+  </body>
+</html>

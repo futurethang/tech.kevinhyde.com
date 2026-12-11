@@ -1,0 +1,80 @@
+/* Team clue page. The colours per effect match THEMES in reveal/index.js. */
+:root {
+  --bg: #0f1d24;
+  --ink: #fff3d6;
+  --accent: #f2c14e;
+  --cover-ink: #16262c; /* landing text, which sits on top of the cover */
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+[data-fx='steam'] { --bg: #10242b; --ink: #fff3d6; --accent: #f2c14e; --cover-ink: #22343a; }
+[data-fx='frost'] { --bg: #0c1d33; --ink: #eaf6ff; --accent: #9fd4ff; --cover-ink: #10294a; }
+[data-fx='scratch'] { --bg: #fbf6e9; --ink: #1d2a24; --accent: #b3262b; --cover-ink: #1b1d22; }
+[data-fx='candle'] { --bg: #f1e3bf; --ink: #4a2a12; --accent: #8a3b12; --cover-ink: #3d2410; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; background: var(--bg); color: var(--ink); }
+html { font-family: var(--serif); -webkit-text-size-adjust: 100%; }
+html:not(.revealed), html:not(.revealed) body { overflow: hidden; overscroll-behavior: none; }
+
+.stage { position: fixed; inset: 0; overflow: hidden; }
+.revealed .stage { position: relative; inset: auto; min-height: 100dvh; overflow: visible; }
+
+/* ------------------------------------------------------------ the clue -- */
+.clue {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; justify-content: center; gap: 0.7em;
+  padding: max(7vh, env(safe-area-inset-top)) 7vw max(7vh, env(safe-area-inset-bottom));
+  text-align: center; line-height: 1.38;
+  visibility: hidden; /* until the cover is in place */
+}
+.clue.ready { visibility: visible; }
+.clue.leaving > * { opacity: 0; transition: opacity 0.35s ease; }
+.revealed .clue { position: relative; inset: auto; min-height: 100dvh; }
+#clue-title { font-size: 1.3em; line-height: 1.15; font-weight: 700; color: var(--accent); text-wrap: balance; }
+#clue-body { white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
+#clue-body strong { font-weight: 800; color: var(--accent); }
+#clue-photo { margin-top: 0.4em; }
+#clue-photo img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border-radius: 6px; box-shadow: 0 6px 30px rgb(0 0 0 / 0.35); }
+
+.revealed #clue-title span { opacity: 0; animation: type 0.01s linear forwards; }
+.revealed #clue-body, .revealed #clue-photo { opacity: 0; animation: rise 0.9s ease forwards; }
+@keyframes type { to { opacity: 1; } }
+@keyframes rise { from { opacity: 0; transform: translateY(0.5em); } to { opacity: 1; transform: none; } }
+
+/* ----------------------------------------------------------- the cover -- */
+#cover {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  cursor: crosshair; transition: opacity 0.8s ease;
+}
+#cover.gone { opacity: 0; pointer-events: none; }
+
+.landing {
+  position: absolute; left: 0; right: 0; top: max(9vh, env(safe-area-inset-top));
+  text-align: center; pointer-events: none; color: var(--cover-ink);
+  font-family: var(--sans); transition: opacity 0.6s ease, transform 0.6s ease;
+  -webkit-user-select: none; user-select: none;
+}
+.landing.gone { opacity: 0; transform: translateY(-12px); }
+.landing h1 { font-size: clamp(3rem, 17vw, 6rem); font-weight: 900; line-height: 1; letter-spacing: 0.04em; text-transform: uppercase; text-shadow: 0 1px 0 rgb(255 255 255 / 0.45); }
+.landing p { margin-top: 0.7rem; font-size: clamp(1rem, 4.6vw, 1.4rem); font-weight: 600; text-shadow: 0 1px 0 rgb(255 255 255 / 0.4); }
+
+/* ------------------------------------------------------------- chrome -- */
+.mute, .status button {
+  font: 600 0.8rem var(--sans); color: #fff; background: rgb(0 0 0 / 0.5);
+  border: 1px solid rgb(255 255 255 / 0.35); border-radius: 999px; padding: 0.55rem 0.9rem; min-height: 44px;
+}
+.mute { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 5; }
+.mute[aria-pressed='true'] { opacity: 0.75; text-decoration: line-through; }
+.preview-tag { position: fixed; left: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 5; font: 700 0.7rem var(--sans); letter-spacing: 0.1em; text-transform: uppercase; background: #b3262b; color: #fff; padding: 0.4rem 0.6rem; border-radius: 4px; }
+/* For keyboards and screen readers: invisible until focused. */
+.skip { position: fixed; left: 12px; top: 12px; z-index: 6; font: 600 0.9rem var(--sans); padding: 0.7rem 1rem; background: #fff; color: #000; border: 2px solid #000; border-radius: 6px; opacity: 0; pointer-events: none; }
+.skip:focus-visible { opacity: 1; pointer-events: auto; }
+.status { position: absolute; inset: 0; display: grid; place-content: center; gap: 1rem; padding: 2rem; text-align: center; font-family: var(--sans); background: var(--bg); color: var(--ink); z-index: 4; }
+.status button { justify-self: center; font-size: 1rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .revealed #clue-body, .revealed #clue-photo, .revealed #clue-title span { animation-duration: 0.01s; animation-delay: 0s !important; }
+}
