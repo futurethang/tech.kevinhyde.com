@@ -1,0 +1,94 @@
+---
+// The clue editor, at /xmas/<EDIT_PATH>/edit. The path only keeps it out of
+// sight; the passphrase (checked by the API against XMAS_EDIT_KEY) is what
+// protects it. Nothing here contains clues, slugs or the key.
+import { EDIT_PATH, API_BASE } from '../../../../../apps/xmas/xmas.config.mjs';
+import '../../../xmas/edit.css';
+
+export function getStaticPaths() {
+  return [{ params: { secret: EDIT_PATH } }];
+}
+---
+
+<!doctype html>
+<html lang="en" data-api={API_BASE}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#f4f1ea" />
+    <title>Clue editor</title>
+  </head>
+  <body>
+    <main id="app">
+      <form id="gate" hidden>
+        <h1>Clue editor</h1>
+        <label for="key">Passphrase</label>
+        <input id="key" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required />
+        <button type="submit">Unlock</button>
+        <p id="gate-msg" role="alert"></p>
+      </form>
+
+      <section id="editor" hidden>
+        <header class="top">
+          <h1>Clue editor</h1>
+          <div class="top-actions">
+            <button type="button" id="print">Print QR sheet</button>
+            <button type="button" id="signout" class="quiet">Sign out</button>
+          </div>
+        </header>
+        <div id="cards"></div>
+      </section>
+
+      <section id="sheet-view" hidden>
+        <div class="sheet-bar">
+          <button type="button" id="sheet-back" class="quiet">Back</button>
+          <button type="button" id="sheet-print">Print</button>
+        </div>
+        <p class="sheet-note">US Letter, 100% scale (no “fit to page”). Each code is 2 in square.</p>
+        <div id="sheet"></div>
+      </section>
+    </main>
+
+    <template id="card-template">
+      <article class="card">
+        <header>
+          <h2></h2>
+          <span class="pill"></span>
+        </header>
+        <label>Title<input class="f-title" type="text" maxlength="120" enterkeyhint="next" /></label>
+        <label>Clue<textarea class="f-body" rows="6" maxlength="4000"></textarea></label>
+        <p class="hint">Line breaks are kept. Wrap words in **two stars** for bold.</p>
+
+        <div class="photo">
+          <img class="thumb" alt="Current photo" hidden />
+          <div class="photo-actions">
+            <label class="button quiet file">
+              <span class="photo-label">Add photo</span>
+              <input class="f-photo" type="file" accept="image/*" />
+            </label>
+            <button type="button" class="quiet photo-remove" hidden>Remove photo</button>
+          </div>
+        </div>
+
+        <fieldset class="effects">
+          <legend>Reveal effect</legend>
+        </fieldset>
+
+        <label class="switch">
+          <input class="f-published" type="checkbox" />
+          <span>Published <small>(off shows “The elves are still writing this clue.”)</small></span>
+        </label>
+
+        <button type="button" class="save">Save</button>
+        <p class="status" role="status"></p>
+        <a class="preview" target="_blank" rel="noopener">Preview team page</a>
+      </article>
+    </template>
+
+    <script>
+      import '../../../xmas/edit.js';
+    </script>
+  </body>
+</html>
