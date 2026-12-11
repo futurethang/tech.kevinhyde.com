@@ -3,7 +3,6 @@
 import { EFFECTS, THEMES, LIGHTS } from './reveal/index.js';
 import { createReveal } from './reveal/engine.js';
 import { createFallback } from './reveal/fallback2d.js';
-import { createAudio } from './audio.js';
 import { renderRich, buildAux } from './text.js';
 
 const $ = (id) => document.getElementById(id);
@@ -111,7 +110,6 @@ async function start(data) {
   const name = EFFECTS[params.get('fx')] ? params.get('fx') : (EFFECTS[data.effect] ? data.effect : 'steam');
   const effect = EFFECTS[name];
   document.documentElement.dataset.fx = name;
-  $('hint').textContent = effect.instruction;
   if (effect.lights) paintLights();
 
   // The whole clue, photo included, sits under the cover from the start:
@@ -129,31 +127,17 @@ async function start(data) {
   }
   fit();
 
-  const audio = createAudio(name);
-  const mute = $('mute');
-  const showMute = () => {
-    mute.setAttribute('aria-pressed', String(audio.muted));
-    mute.textContent = audio.muted ? 'Sound off' : 'Sound on';
-  };
-  showMute();
-  mute.hidden = false;
-  mute.addEventListener('click', () => { audio.unlock(); audio.setMuted(!audio.muted); showMute(); });
-
-  let reveal = null, progress = 0, lastTouch = Infinity, chimed = false, over = false;
+  let reveal = null, over = false;
   const options = {
-    canvas: cover, effect, letter, audio, theme: THEMES[name],
+    canvas: cover, effect, letter, theme: THEMES[name],
     lights: effect.lights ? LIGHTS : [],
     buildAux: () => buildAux(stage, clue, letter),
     onReady() { clue.classList.add('ready'); },
-    onFirstTouch() { audio.unlock(); },
-    onTouch() { lastTouch = Date.now(); landing.classList.add('gone'); },
-    onProgress(cleared) {
-      progress = cleared;
-      // A small reward for finishing the job. Nothing on screen changes.
-      if (cleared > 0.85 && !chimed) { chimed = true; audio.chime(); }
-    },
+    // Working out what to do with the screen is part of the puzzle, so the
+    // page says nothing about it; the team name just gets out of the way.
+    onTouch() { landing.classList.add('gone'); },
     // Only the "show without the effect" button ends the cover.
-    onFinishStart() { audio.finish(); landing.classList.add('gone'); clue.classList.add('leaving'); },
+    onFinishStart() { landing.classList.add('gone'); clue.classList.add('leaving'); },
     onDone() { finished(); },
   };
   const wantGl = params.get('gl') !== '0';
@@ -161,18 +145,16 @@ async function start(data) {
   if (!reveal) { finished(); return; }
   reveal.setRegion(clueRegion(effect.tightRegion));
 
-  // If they stop early, show the moving finger again.
-  const nudge = setInterval(() => {
-    if (reveal.isDown()) lastTouch = Date.now();
-    if (!over && progress < 0.5 && Date.now() - lastTouch > 7000) {
-      landing.classList.add('again');
-      landing.classList.remove('gone');
-    }
-  }, 1000);
+  // Put the cover back, for handing the phone to the next person.
+  const reset = $('reset');
+  reset.hidden = false;
+  reset.addEventListener('click', () => {
+    if (over || !reveal.reset()) { location.reload(); return; }
+    clue.classList.remove('ready');   // hidden until the cover is back in place
+    landing.classList.remove('gone');
+  });
 
-  // Unlock sound on any touch, including the mute button and the page edge.
-  window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
-  $('skip').addEventListener('click', () => { audio.unlock(); reveal.finishNow(); });
+  $('skip').addEventListener('click', () => reveal.finishNow());
 
   let resizeTimer = 0;
   const onResize = () => {
@@ -184,9 +166,7 @@ async function start(data) {
   function finished() {
     if (over) return;
     over = true;
-    clearInterval(nudge);
     window.removeEventListener('resize', onResize);
-    audio.chime();
     cover.classList.add('gone');
     $('skip').remove();
     setTimeout(() => { reveal?.dispose(); cover.remove(); landing.remove(); }, 900);

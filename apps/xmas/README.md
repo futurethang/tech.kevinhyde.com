@@ -28,8 +28,10 @@ try any effect. `?gl=0` forces the Canvas 2D fallback.
 
 - The cover never leaves by itself. Teams uncover the clue (and its photo, if
   there is one) only where they rub, scratch or warm it.
-- An animated fingertip shows the motion. It hides on the first touch and
-  comes back if they stop for seven seconds with less than half uncovered.
+- The page gives no instructions: working out what to do with the screen is
+  part of the puzzle. It shows only the team name, which fades on first touch.
+- A small round button in the bottom-right corner puts the cover back.
+- There is no sound.
 - The steamy window mists over again lightly where it was wiped, but never
   enough to hide the clue.
 - Text and photo are sized to fit one screen, because the page cannot scroll
@@ -122,7 +124,6 @@ site/src/pages/xmas/
 site/src/xmas/
   team.js, team.css   team page behaviour and look
   edit.js, edit.css   editor
-  audio.js            Web Audio synthesis
   text.js             bold parsing; rasterises the clue for the shaders
   reveal/             engine.js (WebGL2), the four effects, drops.js (water), fallback2d.js
 ```

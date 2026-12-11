@@ -144,7 +144,6 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 
 export default {
   name: 'frost',
-  instruction: 'Rub the frost with your finger to melt it. Keep rubbing.',
   maskMax: 448,
   drops: true,
   lights: true,
@@ -165,7 +164,6 @@ export default {
     if (ctx.down && !ctx.finishing) ctx.stamp(ctx.pointer.x, ctx.pointer.y, ctx.pointer.x, ctx.pointer.y, this.radius * 1.15, 0.9);
     updateDrops(ctx, dt, 0.42);
   },
-  audioLevel: (ctx) => (ctx.down ? Math.min(1, 0.25 + ctx.speed / 700) : 0),
   onFinish(ctx) {
     const [ox, oy] = [ctx.pointer.x, ctx.pointer.y];
     const diag = Math.hypot(ctx.W, ctx.H);

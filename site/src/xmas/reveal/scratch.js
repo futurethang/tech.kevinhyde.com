@@ -97,7 +97,6 @@ function flake(ctx, x, y, vx, vy, delay = 0) {
 
 export default {
   name: 'scratch',
-  instruction: 'Scratch back and forth with your finger. Keep going to uncover it all.',
   maskMax: 512,
   finishSeconds: 1.3,
   coverage: { channel: 0, threshold: 128 },
@@ -117,7 +116,6 @@ export default {
       flake(ctx, b.x + rnd(-14, 14), b.y + rnd(-14, 14), dx * sp + rnd(-70, 70), dy * sp + rnd(-150, 10));
     }
   },
-  audioLevel: (ctx) => (ctx.down ? Math.min(1, ctx.speed / 650) : 0),
   onFinish(ctx) {
     const n = ctx.cells;
     for (let gy = 0; gy < n; gy++) for (let gx = 0; gx < n; gx++) {

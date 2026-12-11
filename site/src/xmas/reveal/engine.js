@@ -60,7 +60,6 @@ const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
  * @param {() => {aux:HTMLCanvasElement, photo:HTMLCanvasElement}} o.buildAux  rasterises the clue, team letter and photo
  * @param {{x:number,y:number,r:number,color:string,w:number}[]} [o.lights]  lights behind the glass
  * @param {{bg:string, ink:string}} o.theme
- * @param {object} o.audio
  * @param {() => void} o.onReady      the cover is hiding the clue; safe to show the text
  * @param {() => void} o.onFirstTouch
  * @param {() => void} o.onTouch       every press
@@ -70,7 +69,7 @@ const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
  * @returns {{finishNow():void, dispose():void, resize():void} | null} null if WebGL2 is unavailable
  */
 export function createReveal(o) {
-  const { canvas, effect, audio } = o;
+  const { canvas, effect } = o;
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
   if (!gl) return null;
 
@@ -214,7 +213,6 @@ export function createReveal(o) {
     speed: 0,          // eased px/s
     finishing: false,
     cleared: 0,        // fraction of the clue area uncovered so far
-    audio,
     /** Queue a brush segment for this frame (CSS px from the top left). */
     stamp(ax, ay, bx, by, radius, strength = 1, seed = Math.random()) {
       if (stampBatch.count >= MAX_STAMPS) return;
@@ -374,7 +372,6 @@ export function createReveal(o) {
     if (ctx.finishing) finishT += dt;
 
     effect.update?.(ctx, dt);
-    audio?.frame(effect.audioLevel ? effect.audioLevel(ctx) : Math.min(1, ctx.speed / 900), dt, ctx);
 
     // 1. Advance the mask: read one target, write the other, swap.
     gl.disable(gl.BLEND);
@@ -479,6 +476,25 @@ export function createReveal(o) {
   return {
     finishNow: () => finishNow(false),
     isDown: () => ctx.down,
+    /** Put the cover back as it was when the page opened. */
+    reset() {
+      if (ctx.finishing || done) return false;
+      for (const t of [maskA, maskB]) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      pointers.clear();
+      stampBatch.count = 0;
+      Object.assign(ctx, { time: 0, frame: 0, down: false, speed: 0, cleared: 0 });
+      ctx.sprites.length = 0;
+      ctx.drops.length = 0;
+      ctx.pointer = { x: W / 2, y: H * 0.8 };
+      seed[0] = Math.random() * 97; seed[1] = Math.random() * 97;
+      hold = 0; touched = false; ready = false; gridValid = false;
+      effect.init?.(ctx);
+      return true;
+    },
     /** The part of the stage (uv, from the top left) that counts toward progress. */
     setRegion(r) { region = r; },
     resize() { measure(); uploadAux(); },
