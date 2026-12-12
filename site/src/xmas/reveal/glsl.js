@@ -75,7 +75,7 @@ void drops(inout vec3 col,inout float a,float shade){
 // Positions are in CSS pixels with y pointing UP (p = vUv * uSize).
 export const UNIFORMS = `
 uniform sampler2D uMask;   // the finger-paint mask (ping-pong target)
-uniform sampler2D uAux;    // r: clue text, g: big team letter (soft), b: blurred clue text
+uniform sampler2D uAux;    // r: clue text, g: unused, b: blurred clue text
 uniform sampler2D uDrops;  // steam only: rg normal, b thickness, a coverage
 uniform vec2 uSize;        // stage size, CSS px
 uniform vec2 uTexel;       // one mask texel in uv

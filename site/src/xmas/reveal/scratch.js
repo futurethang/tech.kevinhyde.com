@@ -16,7 +16,6 @@ float stampValue(float d,float r,float along,float across,float seed){
 }`;
 
 const display = `${HEAD}${NOISE}${UNIFORMS}${BEADS}
-float letter(vec2 uv){ return texture(uAux,uv).g; }
 float foilAt(vec2 uv,vec2 p){
   // The coating does not tear cleanly: it breaks along its own grain.
   float thr=.5+(vnoise(p*1.3)-.5)*.24+(hash12(floor(p*1.1))-.5)*.08;
@@ -37,12 +36,9 @@ void main(){
   float w2=abs(sin(p.y*.33-5.*sin(p.x*.021+1.3)+1.));
   base*=1.-.2*smoothstep(.2,.05,min(w1,w2));
 
-  // Surface: the team letter pressed into it, plus the tooth of the coating.
-  float e=1.6, L=letter(vUv);
-  vec2 lg=vec2(letter(vUv+vec2(e,0.)/uSize)-letter(vUv-vec2(e,0.)/uSize),
-               letter(vUv+vec2(0.,e)/uSize)-letter(vUv-vec2(0.,e)/uSize));
+  // Surface: the tooth of the coating.
   vec2 tooth=vec2(vnoise(p*.9)-.5,vnoise(p*.9+40.)-.5)*.2;
-  vec3 n=normalize(vec3(lg*3.4+tooth,1.));
+  vec3 n=normalize(vec3(tooth,1.));
   // One broad light that drifts slowly and leans toward the finger.
   vec2 lp=uSize*vec2(.5+.35*sin(uTime*.35),.62+.2*cos(uTime*.27))+(uPointer-uSize*.5)*.25;
   vec3 Ld=normalize(vec3(lp-p,260.)), Hv=normalize(Ld+vec3(0.,0.,1.));
@@ -56,8 +52,6 @@ void main(){
   float scuff=smoothstep(.72,.8,vnoise(vec2(dot(p,vec2(.9,.44))*.03,dot(p,vec2(-.44,.9))*1.6)))
              +smoothstep(.75,.82,vnoise(vec2(dot(p,vec2(.3,.95))*.03+9.,dot(p,vec2(-.95,.3))*1.9)));
   col+=scuff*.06*(.4+soft*2.);
-  col=mix(col,col*1.07+.02,L*.6);          // inside the letter is pressed smooth
-  col*=1.-.3*min(1.,length(lg)*1.3);       // shadow in the step of the deboss
 
   // Torn edge: a bright lip toward the light, a dark one away from it,
   // and a thin shadow on the card just outside.

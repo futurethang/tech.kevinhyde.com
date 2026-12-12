@@ -28,8 +28,9 @@ try any effect. `?gl=0` forces the Canvas 2D fallback.
 
 - The cover never leaves by itself. Teams uncover the clue (and its photo, if
   there is one) only where they rub, scratch or warm it.
-- The page gives no instructions: working out what to do with the screen is
-  part of the puzzle. It shows only the team name, which fades on first touch.
+- The page shows no words at all until the clue is uncovered: no team name,
+  no letter, no instructions. Working out that the screen must be touched is
+  part of the puzzle. The tab title is just "Christmas".
 - A small round button in the bottom-right corner puts the cover back.
 - There is no sound.
 - The steamy window mists over again lightly where it was wiped, but never

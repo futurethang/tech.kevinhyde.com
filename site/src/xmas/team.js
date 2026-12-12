@@ -9,15 +9,12 @@ const $ = (id) => document.getElementById(id);
 const api = document.documentElement.dataset.api;
 const params = new URLSearchParams(location.search);
 const slug = location.pathname.split('/').filter(Boolean).pop() || '';
-const letter = /^[a-d]-/.test(slug) ? slug[0].toUpperCase() : '?';
 const preview = params.get('preview') === '1';
 
-const stage = $('stage'), clue = $('clue'), cover = $('cover'), landing = $('landing');
+const stage = $('stage'), clue = $('clue'), cover = $('cover');
 const titleEl = $('clue-title'), bodyEl = $('clue-body'), photoEl = $('clue-photo');
 const statusEl = $('status');
 
-$('team-letter').textContent = letter;
-document.title = `Team ${letter}`;
 if (preview) $('preview-tag').hidden = false;
 
 async function load() {
@@ -129,15 +126,14 @@ async function start(data) {
 
   let reveal = null, over = false;
   const options = {
-    canvas: cover, effect, letter, theme: THEMES[name],
+    canvas: cover, effect, theme: THEMES[name],
     lights: effect.lights ? LIGHTS : [],
-    buildAux: () => buildAux(stage, clue, letter),
+    buildAux: () => buildAux(stage, clue),
     onReady() { clue.classList.add('ready'); },
-    // Working out what to do with the screen is part of the puzzle, so the
-    // page says nothing about it; the team name just gets out of the way.
-    onTouch() { landing.classList.add('gone'); },
+    // Working out what to do with the screen is the puzzle: the cover is all
+    // there is to see. No words, no team name, no hint.
     // Only the "show without the effect" button ends the cover.
-    onFinishStart() { landing.classList.add('gone'); clue.classList.add('leaving'); },
+    onFinishStart() { clue.classList.add('leaving'); },
     onDone() { finished(); },
   };
   const wantGl = params.get('gl') !== '0';
@@ -151,7 +147,6 @@ async function start(data) {
   reset.addEventListener('click', () => {
     if (over || !reveal.reset()) { location.reload(); return; }
     clue.classList.remove('ready');   // hidden until the cover is back in place
-    landing.classList.remove('gone');
   });
 
   $('skip').addEventListener('click', () => reveal.finishNow());
@@ -169,7 +164,7 @@ async function start(data) {
     window.removeEventListener('resize', onResize);
     cover.classList.add('gone');
     $('skip').remove();
-    setTimeout(() => { reveal?.dispose(); cover.remove(); landing.remove(); }, 900);
+    setTimeout(() => { reveal?.dispose(); cover.remove(); }, 900);
 
     document.documentElement.classList.add('revealed');
     clue.classList.add('ready');

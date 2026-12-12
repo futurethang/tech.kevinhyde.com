@@ -9,7 +9,7 @@ const LOOK = {
 };
 
 export function createFallback(o) {
-  const { canvas, effect, letter } = o;
+  const { canvas, effect } = o;
   const g = canvas.getContext('2d');
   if (!g) return null;
   const hold = effect.name === 'candle';
@@ -34,12 +34,6 @@ export function createFallback(o) {
     for (let i = 0; i < 2600; i++) {
       g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${Math.random() * 0.07})`;
       g.fillRect(Math.random() * W, Math.random() * H, 2, 2);
-    }
-    if (effect.name === 'scratch') {
-      g.fillStyle = 'rgba(255,255,255,.35)';
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = `900 ${Math.min(W * 0.95, H * 0.6)}px system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif`;
-      g.fillText(letter, W / 2, H * 0.53);
     }
     g.globalCompositeOperation = 'destination-out';
     g.lineCap = g.lineJoin = 'round';
