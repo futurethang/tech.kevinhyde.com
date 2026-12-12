@@ -118,7 +118,6 @@ const LIFT = 62; // heat rises: the hot spot sits above the flame, clear of the 
 
 export default {
   name: 'candle',
-  instruction: 'Press and hold, then drag slowly. Writing appears where the paper warms.',
   maskMax: 384,
   finishSeconds: 1.7,
   coverage: { channel: 1, threshold: 96 },
@@ -148,6 +147,5 @@ export default {
       }
     }
   },
-  audioLevel: (ctx) => (ctx.down ? 1 : 0.25),
   finishOrigin: (ctx) => ({ x: ctx.flame.x, y: ctx.flame.y - LIFT }),
 };

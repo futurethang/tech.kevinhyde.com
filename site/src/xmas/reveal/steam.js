@@ -78,7 +78,6 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 
 export default {
   name: 'steam',
-  instruction: 'Rub the glass with your finger. Keep rubbing to clear it all.',
   maskMax: 512,
   drops: true,
   lights: true,

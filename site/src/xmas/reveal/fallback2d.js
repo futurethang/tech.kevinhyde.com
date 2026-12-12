@@ -110,6 +110,13 @@ export function createFallback(o) {
     isDown: () => pointers.size > 0,
     setRegion(r) { region = r; },
     resize() { if (!touched) paint(); },
+    reset() {
+      if (finishing) return false;
+      pointers.clear();
+      touched = false;
+      paint();
+      return true;
+    },
     dispose() { clearInterval(timer); cancelAnimationFrame(raf); },
   };
 }
