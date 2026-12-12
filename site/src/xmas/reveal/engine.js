@@ -57,7 +57,7 @@ const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
  * @param {object} o
  * @param {HTMLCanvasElement} o.canvas
  * @param {object} o.effect      one of the effect modules
- * @param {() => {aux:HTMLCanvasElement, photo:HTMLCanvasElement}} o.buildAux  rasterises the clue, team letter and photo
+ * @param {() => {aux:HTMLCanvasElement, photo:HTMLCanvasElement}} o.buildAux  rasterises the clue and photo
  * @param {{x:number,y:number,r:number,color:string,w:number}[]} [o.lights]  lights behind the glass
  * @param {{bg:string, ink:string}} o.theme
  * @param {() => void} o.onReady      the cover is hiding the clue; safe to show the text
