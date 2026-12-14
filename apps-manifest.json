@@ -1,6 +1,15 @@
 {
   "apps": [
     {
+      "slug": "xmas-crossword",
+      "name": "Password Crossword",
+      "description": "Lightly Christmassy crossword maker \u2014 type a secret word and every click builds a new printable puzzle whose circled squares spell it",
+      "type": "static",
+      "status": "live",
+      "createdAt": "2026-12-14",
+      "tags": ["game", "puzzle", "christmas", "printable", "tool"]
+    },
+    {
       "slug": "night-woods-foley",
       "name": "Night Woods Foley",
       "description": "Ten-pad sound board for running a scene at the table \u2014 each cue fires a recording and a screen-wide visual effect, from lightning flicker to a crimson scream flash",
