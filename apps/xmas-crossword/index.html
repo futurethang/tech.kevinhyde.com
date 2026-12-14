@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Password crossword</title>
+  <meta name="claude:search" content="A crossword maker with a light Christmas and winter theme. Type a secret word and it builds a small printable crossword whose circled squares spell that word, read in order or scrambled. Every click makes a different puzzle, clues can be reworded in place, and an answer key prints on a second page. Like a newspaper criss-cross puzzle with a hidden password, for escape rooms and party games.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <svg class="holly" viewBox="-42 -24 84 40" aria-hidden="true">
+        <path class="leaf" transform="rotate(-20)" d="M0 0C4-6 8-4 10-8C12-4 16-5 20-9C22-4 26-4 30-8C31-3 35-2 40 0C35 2 31 3 30 8C26 4 22 4 20 9C16 5 12 4 10 8C8 4 4 6 0 0Z"/>
+        <path class="leaf" transform="rotate(200)" d="M0 0C4-6 8-4 10-8C12-4 16-5 20-9C22-4 26-4 30-8C31-3 35-2 40 0C35 2 31 3 30 8C26 4 22 4 20 9C16 5 12 4 10 8C8 4 4 6 0 0Z"/>
+        <circle class="berry" cx="-5" cy="-2" r="5"/><circle class="berry" cx="5" cy="-3" r="5"/><circle class="berry" cx="0" cy="5" r="5"/>
+      </svg>
+      <div>
+        <h1>Password crossword</h1>
+        <p>Pick a secret word. Each new crossword hides it in the circled squares.</p>
+      </div>
+    </header>
+
+    <section class="panel main" aria-label="Crossword settings">
+      <div class="field">
+        <label for="secret">Secret word</label>
+        <input id="secret" name="secret" type="text" maxlength="40" spellcheck="false" autocomplete="off" autocapitalize="characters" value="SNOWBALL">
+        <p class="hint" id="secret-hint">Letters only.</p>
+      </div>
+
+      <div class="field">
+        <label for="count">Number of words <output id="count-out" for="count">12</output></label>
+        <input id="count" name="count" type="range" min="6" max="17" step="1" value="12">
+      </div>
+
+      <fieldset class="field">
+        <legend>Circled letters spell it</legend>
+        <div class="seg">
+          <label><input type="radio" name="order" id="order-ordered" value="ordered" checked><span>In reading order</span></label>
+          <label><input type="radio" name="order" id="order-scrambled" value="scrambled"><span>Scrambled</span></label>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <button type="button" class="primary" id="make">New crossword</button>
+        <button type="button" id="print">Print</button>
+      </div>
+
+      <div class="history">
+        <button type="button" id="prev" aria-label="Previous crossword">‹</button>
+        <span id="history-pos">Crossword 1 of 1</span>
+        <button type="button" id="next" aria-label="Next crossword">›</button>
+      </div>
+
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </section>
+
+
+    <main class="sheets">
+      <article class="sheet" id="sheet">
+        <header class="sheet-head">
+          <svg class="holly" viewBox="-42 -24 84 40" aria-hidden="true">
+            <path class="leaf" transform="rotate(-20)" d="M0 0C4-6 8-4 10-8C12-4 16-5 20-9C22-4 26-4 30-8C31-3 35-2 40 0C35 2 31 3 30 8C26 4 22 4 20 9C16 5 12 4 10 8C8 4 4 6 0 0Z"/>
+            <path class="leaf" transform="rotate(200)" d="M0 0C4-6 8-4 10-8C12-4 16-5 20-9C22-4 26-4 30-8C31-3 35-2 40 0C35 2 31 3 30 8C26 4 22 4 20 9C16 5 12 4 10 8C8 4 4 6 0 0Z"/>
+            <circle class="berry" cx="-5" cy="-2" r="5"/><circle class="berry" cx="5" cy="-3" r="5"/><circle class="berry" cx="0" cy="5" r="5"/>
+          </svg>
+          <h2 class="title" id="title" data-placeholder="Add a title">A Merry Little Crossword</h2>
+          <p class="intro" id="intro" data-placeholder="Add instructions (optional)"></p>
+        </header>
+        <div class="grid" id="grid"></div>
+        <div class="password" id="boxes"></div>
+        <section class="clues">
+          <div><h3>Across</h3><ol id="across"></ol></div>
+          <div><h3>Down</h3><ol id="down"></ol></div>
+        </section>
+      </article>
+
+      <article class="sheet key" id="key" hidden>
+        <header class="sheet-head">
+          <h2 class="title">Answer key</h2>
+          <p class="intro" id="key-password"></p>
+        </header>
+        <div class="grid" id="key-grid"></div>
+      </article>
+    </main>
+
+    <section class="panel more" aria-label="More options">
+      <details class="field" id="own">
+        <summary>Add your own words</summary>
+        <textarea id="custom" name="custom" rows="5" spellcheck="false" placeholder="BISCUIT = Our dog&#10;GRANDMA = Bakes the best pie"></textarea>
+        <p class="hint">One per line: WORD = clue. Your words go in first, if they fit.</p>
+      </details>
+
+      <div class="field checks">
+        <label><input type="checkbox" id="show-boxes" checked> Password boxes under the grid</label>
+        <label><input type="checkbox" id="show-key"> Answer key on a second page</label>
+      </div>
+
+      <p class="hint">Click the title, the instructions or any clue to reword it before printing.</p>
+    </section>
+  </div>
+
+  <script src="words.js"></script>
+  <script src="generator.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
