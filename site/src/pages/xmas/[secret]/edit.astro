@@ -1,7 +1,8 @@
 ---
-// The clue editor, at /xmas/<EDIT_PATH>/edit. The path only keeps it out of
-// sight; the passphrase (checked by the API against XMAS_EDIT_KEY) is what
-// protects it. Nothing here contains clues, slugs or the key.
+// The game editor, at /xmas/<EDIT_PATH>/edit: the "Four paths to the lock"
+// diagram, where every step can be tapped and written in. The path only keeps
+// it out of sight; the passphrase (checked by the API against XMAS_EDIT_KEY)
+// is what protects it. Nothing here contains clues, slugs or the key.
 import { EDIT_PATH, API_BASE } from '../../../../../apps/xmas/xmas.config.mjs';
 import '../../../xmas/edit.css';
 
@@ -17,13 +18,13 @@ export function getStaticPaths() {
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow, noarchive" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="theme-color" content="#f4f1ea" />
-    <title>Clue editor</title>
+    <meta name="theme-color" content="#14121f" />
+    <title>Escape room editor</title>
   </head>
   <body>
     <main id="app">
       <form id="gate" hidden>
-        <h1>Clue editor</h1>
+        <h1>Escape room editor</h1>
         <label for="key">Passphrase</label>
         <input id="key" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required />
         <button type="submit">Unlock</button>
@@ -31,14 +32,39 @@ export function getStaticPaths() {
       </form>
 
       <section id="editor" hidden>
-        <header class="top">
-          <h1>Clue editor</h1>
-          <div class="top-actions">
-            <button type="button" id="print">Print QR sheet</button>
-            <button type="button" id="signout" class="quiet">Sign out</button>
+        <div class="band"><div class="wrap">
+          <header class="top">
+            <h1>Four paths to the lock</h1>
+            <div class="top-actions">
+              <button type="button" id="print" class="quiet">Print QR sheet</button>
+              <button type="button" id="signout" class="quiet">Sign out</button>
+            </div>
+          </header>
+          <p class="sub">Read top to bottom. Each team plays its own lane. The lanes meet at the facilitators for the black light, then again at the 4-digit lock, where every team supplies one digit. <b>Tap any step to write in it.</b> Changes save as you type.</p>
+          <p class="mode" id="mode" hidden></p>
+          <div class="legend">
+            <span><i class="sw sw-own"></i>Unique to that team</span>
+            <span><i class="sw sw-site"></i>Unique, set up at the house</span>
+            <span><i class="sw sw-uv"></i>Only visible under black light</span>
+            <span><i class="sw sw-shared"></i>Shared by all teams</span>
           </div>
-        </header>
-        <div id="cards"></div>
+          <div class="dia" id="dia"></div>
+        </div></div>
+
+        <div class="band flush"><div class="wrap">
+          <h2>What each team needs</h2>
+          <div class="scroll"><table class="stack" id="prep"></table></div>
+        </div></div>
+
+        <div class="band flush"><div class="wrap">
+          <h2>Watch-outs</h2>
+          <div class="notes">
+            <div class="note"><b>One picture can give the game away</b><p>Anyone who knows the song sees a hen and thinks “three French hens.” Put the less telling half on the front of the piece and keep the obvious half for picture 2.</p></div>
+            <div class="note"><b>Say which digit goes where</b><p>Mark A, B, C, D under the lock's dials, or on the box, so teams know their position without guessing.</p></div>
+            <div class="note"><b>The black light is a bottleneck</b><p>Teams queue at the facilitators, which paces them nicely. If two teams arrive together, a second light keeps the wait short.</p></div>
+            <div class="note"><b>Test the UV marker on the real piece</b><p>Some black-light markers leave a visible sheen on glossy or coated card. Write on a spare piece first and check it in daylight.</p></div>
+          </div>
+        </div></div>
       </section>
 
       <section id="sheet-view" hidden>
@@ -51,10 +77,27 @@ export function getStaticPaths() {
       </section>
     </main>
 
+    <dialog id="step" aria-labelledby="step-title">
+      <div class="step-head">
+        <div class="step-teams" id="step-teams"></div>
+        <button type="button" class="quiet close" id="step-close" aria-label="Close">Done</button>
+      </div>
+      <h2 id="step-title"></h2>
+      <p class="step-sub" id="step-sub"></p>
+      <div id="step-body"></div>
+      <p class="status" id="step-status" role="status"></p>
+      <div class="step-nav">
+        <button type="button" class="quiet" id="step-prev">↑ Previous step</button>
+        <button type="button" class="quiet" id="step-next">Next step ↓</button>
+      </div>
+    </dialog>
+
+    <div id="card-home" hidden></div>
+
     <template id="card-template">
       <article class="card">
         <header>
-          <h2></h2>
+          <h3>What the team sees</h3>
           <span class="pill"></span>
         </header>
         <label>Title<input class="f-title" type="text" maxlength="120" enterkeyhint="next" /></label>
