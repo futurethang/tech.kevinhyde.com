@@ -26,6 +26,7 @@
     title: $('title'), intro: $('intro'),
     grid: $('grid'), boxes: $('boxes'), across: $('across'), down: $('down'),
     key: $('key'), keyGrid: $('key-grid'), keyPassword: $('key-password'),
+    printCopy: $('print-copy'),
   };
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -216,6 +217,12 @@
     el.keyGrid.innerHTML = gridSVG(p, true);
     el.keyPassword.textContent = 'Password: ' + p.secret;
 
+    updatePaper();
+  }
+
+  function showStatus(fit) {
+    const p = current();
+    if (!p) return;
     const across = p.words.filter((w) => w.dir === 'across').length;
     let status = `${p.words.length} words (${across} across, ${p.words.length - across} down) on a ${p.cols} × ${p.rows} grid. `;
     status += p.sharedCircles
@@ -228,7 +235,92 @@
     if (p.settings && p.settings.custom && p.settings.custom.trim()) {
       status += ` ${placedOwn} of your words fit.`;
     }
-    setStatus(status);
+    let error = false;
+    if (fit && !fit.fits) {
+      status += ' Too much text for one page: shorten some clues, the title or the instructions.';
+      error = true;
+    } else if (fit && fit.cell < CELL_MIN / IN) {
+      status += ' Prints on one Letter page, but the squares are small: shorten some clues or use fewer words.';
+    } else if (fit) {
+      status += ' Prints on one Letter page.';
+    }
+    if (p.words.some((w) => w.edited && breaksRules({ words: [{ answer: w.answer, clue: w.clue }] }))) {
+      status = 'Careful: a clue you edited points at one of the escape-room answers. ' + status;
+      error = true;
+    }
+    setStatus(status, error);
+  }
+
+  /* ---------- The printed page ---------- */
+
+  // What prints is not the sheet on screen but a copy of it laid out for US
+  // Letter, kept off screen (#print-copy). Measuring that copy is measuring
+  // the printout, so its grid is sized to whatever room the title, password
+  // boxes and clues leave: the grid and every clue always share one page.
+  const IN = 96;               // CSS px per inch, on screen and in print
+  const PAGE_W = 7.5 * IN;     // 8.5in less the 0.5in margins (@page in styles.css)
+  const PAGE_H = 9.9 * IN;     // 11in less the margins, less 0.1in so nothing spills
+  const CELL_MAX = 0.42 * IN;  // squares never print bigger than this
+  const CELL_MIN = 0.3 * IN;   // or, if the text allows, smaller than this
+  const CLUE_PT = [10.5, 10, 9.5, 9, 8.5, 8]; // clue sizes to try, largest first
+  const HOLLY = document.querySelector('.sheet-head .holly').outerHTML;
+
+  function paperHTML(p, s) {
+    const intro = s.intro ?? INTRO[p.order];
+    const clues = (dir) => p.words
+      .filter((w) => w.dir === dir)
+      .map((w) => `<li><b>${w.num}</b><span>${esc(w.clue)}</span></li>`)
+      .join('');
+    let html = `<section class="paper"><header class="p-head">${HOLLY}` +
+      (s.title ? `<h2>${esc(s.title)}</h2>` : '') +
+      (intro ? `<p class="p-intro">${esc(intro)}</p>` : '') +
+      `</header><div class="grid p-grid">${gridSVG(p, false)}</div>` +
+      (s.showBoxes ? `<div class="p-pass"><span class="label">Password</span>${'<span class="box"></span>'.repeat(p.secret.length)}</div>` : '') +
+      `<div class="p-clues"><div><h3>Across</h3><ol>${clues('across')}</ol></div>` +
+      `<div><h3>Down</h3><ol>${clues('down')}</ol></div></div></section>`;
+    if (s.showKey) {
+      html += `<section class="paper"><header class="p-head"><h2>Answer key</h2>` +
+        `<p class="p-key-pass">Password: ${esc(p.secret)}</p></header>` +
+        `<div class="grid p-grid">${gridSVG(p, true)}</div></section>`;
+    }
+    return html;
+  }
+
+  /* Size one page's grid to fit; returns { cell (inches), fits }. */
+  function fitPaper(paper) {
+    const svg = paper.querySelector('.p-grid svg');
+    const [, , vw, vh] = svg.getAttribute('viewBox').split(' ').map(Number);
+    const hasClues = !!paper.querySelector('.p-clues');
+    let cell = 0;
+    for (const pt of CLUE_PT) {
+      paper.style.setProperty('--clue-size', pt + 'pt');
+      svg.style.display = 'none';
+      const rest = paper.getBoundingClientRect().height; // everything but the grid
+      svg.style.display = '';
+      cell = Math.min(CELL_MAX, (PAGE_W * S) / vw, ((PAGE_H - rest) * S) / vh);
+      if (cell >= CELL_MIN || !hasClues) break;
+    }
+    cell = Math.max(cell, 4);
+    svg.style.width = (cell * vw) / S + 'px';
+    svg.style.height = (cell * vh) / S + 'px';
+    return { cell: cell / IN, fits: paper.getBoundingClientRect().height <= PAGE_H + 1 };
+  }
+
+  function updatePaper() {
+    const p = current();
+    if (!p) { el.printCopy.innerHTML = ''; return null; }
+    el.printCopy.innerHTML = paperHTML(p, state.settings);
+    const [puzzle, ...rest] = el.printCopy.querySelectorAll('.paper');
+    const fit = fitPaper(puzzle);
+    rest.forEach(fitPaper);
+    showStatus(fit);
+    return fit;
+  }
+
+  let paperTimer = 0;
+  function updatePaperSoon() {
+    clearTimeout(paperTimer);
+    paperTimer = setTimeout(updatePaper, 150);
   }
 
   /* ---------- Editing in place ---------- */
@@ -249,12 +341,10 @@
       if (w) {
         w.clue = text;
         w.edited = true;
-        if (breaksRules({ words: [{ answer: w.answer, clue: text }] })) {
-          setStatus('Careful: that clue points at one of the escape-room answers.', true);
-        }
       }
     }
     save();
+    updatePaperSoon();
   }
 
   editable(el.title);
@@ -328,6 +418,17 @@
       note.textContent = 'If no print dialog opened, this preview blocks printing. Open the page on its own to print.';
       el.print.closest('.actions').after(note);
     }
+  });
+
+  // Text metrics change when the web fonts arrive, so measure again then, and
+  // once more right before printing (Ctrl+P skips the Print button).
+  if (document.fonts) {
+    document.fonts.ready.then(updatePaper);
+    document.fonts.addEventListener('loadingdone', updatePaperSoon);
+  }
+  window.addEventListener('beforeprint', () => {
+    clearTimeout(paperTimer);
+    updatePaper();
   });
 
   /* ---------- Start ---------- */

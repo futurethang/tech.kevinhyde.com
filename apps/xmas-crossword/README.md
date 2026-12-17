@@ -16,7 +16,19 @@ squares spell that word. Every click makes a different puzzle.
 4. Press **New crossword** until you like one. **‹ ›** steps back and forward
    through the last 12.
 5. Click the title, the instructions or any clue to reword it.
-6. **Print**. Tick *Answer key on a second page* for a solution sheet.
+6. **Print**, or save as PDF from the print dialog. The puzzle always comes
+   out as **one US Letter page** with the grid and every clue together. Tick
+   *Answer key on a second page* for a solution sheet.
+
+### Printing on one page
+
+What prints is not the sheet on screen but a copy laid out for US Letter
+(7.5 × 10 in inside half-inch margins), kept off screen so it can be
+measured. After every change the app sizes the grid squares to the room the
+title, instructions, password boxes and clues leave, up to 0.42 in. If the
+squares would drop below 0.3 in, the clue text steps down from 10.5pt (to 8pt
+at the smallest) first. The status line ends with "Prints on one Letter page",
+or says what to shorten if the text could never fit.
 
 Changing the word, the count or the order makes a new crossword straight
 away. Everything (settings, recent crosswords, rewording) is kept in the
@@ -60,7 +72,8 @@ most one per puzzle.
   bit-parallel longest-common-subsequence count. Then one cell per letter is
   circled, preferring a different word for each circle, spread over the grid.
   Any answer that contains the secret word is never used.
-- `app.js`: controls, drawing (SVG grid), editing in place, history, print.
+- `app.js`: controls, drawing (SVG grid), editing in place, history, and the
+  one-page print copy.
 - If a word can't be fitted in reading order (very long, or few words), the
   page retries with new seeds and then suggests more words or scrambled order.
 
