@@ -29,8 +29,8 @@ puzzle piece to the shared 4-digit lock. Tap any step to write in it.
 - Every step has its fields (picture 1, hiding spots, password, UV clue,
   rebus words, day of Christmas) and a private notes box. They save as you
   type, field by field, so two phones editing different steps don't clash.
-- **Scan the QR** opens that team's rub-off clue (title, text, photo, effect,
-  published). This one still saves only when you press **Save**, so a team
+- **Scan the QR** opens that team's rub-off clue (title, text, photo,
+  published). The effect is fixed per team and shown, not chosen. This one still saves only when you press **Save**, so a team
   never loads a half-written clue.
 - **Solve the rebus** can swap the whole rebus with another team, for trying
   which rebus goes with which path.
@@ -50,6 +50,11 @@ Add `?fx=steam`, `?fx=frost`, `?fx=scratch` or `?fx=candle` to a team URL to
 try any effect. `?gl=0` forces the Canvas 2D fallback.
 
 ## How a team page behaves
+
+- Each team's page always uses its own reveal effect: **A** misty window,
+  **B** frosty window pane, **C** lottery scratch-off, **D** lemon-juice paper
+  and flame. It is set in `game.mjs` (`REVEAL`), not in the editor, so the
+  clue written for a team always shows under that team's effect.
 
 - The cover never leaves by itself. Teams uncover the clue (and its photo, if
   there is one) only where they rub, scratch or warm it.

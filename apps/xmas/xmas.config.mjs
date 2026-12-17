@@ -26,7 +26,9 @@ export const API_BASE = 'https://kh-xmas-clues.vercel.app';
 
 export const EFFECTS = ['steam', 'frost', 'scratch', 'candle'];
 
-// Effect each team starts with until one is saved in the editor.
-export const DEFAULT_EFFECT = { A: 'steam', B: 'frost', C: 'scratch', D: 'candle' };
+// Each team's page always uses its own effect (set in game.mjs): A misty
+// window, B frosty pane, C scratch-off, D lemon-juice paper and flame.
+import { REVEAL } from './game.mjs';
+export const DEFAULT_EFFECT = Object.fromEntries(Object.entries(REVEAL).map(([team, r]) => [team, r.fx]));
 
 export const PLACEHOLDER = 'The elves are still writing this clue.';

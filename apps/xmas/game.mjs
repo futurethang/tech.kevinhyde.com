@@ -6,6 +6,15 @@
 
 export const LETTERS = ['A', 'B', 'C', 'D'];
 
+// Each team's QR code opens a page with its own reveal effect, fixed for the
+// game: whatever is written for a team in the editor shows under that effect.
+export const REVEAL = {
+  A: { fx: 'steam', name: 'Misty window' },
+  B: { fx: 'frost', name: 'Frosty window pane' },
+  C: { fx: 'scratch', name: 'Lottery scratch-off' },
+  D: { fx: 'candle', name: 'Lemon-juice paper and flame' },
+};
+
 export const TWELVE_DAYS = [
   'a partridge in a pear tree',
   'two turtle doves',

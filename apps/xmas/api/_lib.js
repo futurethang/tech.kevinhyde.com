@@ -63,6 +63,8 @@ export async function loadTeam(team) {
   if (raw) {
     try { record = { ...record, ...(typeof raw === 'string' ? JSON.parse(raw) : raw) }; } catch { /* keep empty */ }
   }
+  // The effect belongs to the team's page, whatever was stored before.
+  record.effect = DEFAULT_EFFECT[team];
   return { ...record, photo: photo || null };
 }
 
@@ -71,7 +73,7 @@ export async function saveTeam(team, record, photo) {
   const stored = {
     title: record.title,
     body: record.body,
-    effect: record.effect,
+    effect: DEFAULT_EFFECT[team],
     published: record.published,
     updatedAt: new Date().toISOString(),
   };

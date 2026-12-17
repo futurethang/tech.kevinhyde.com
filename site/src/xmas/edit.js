@@ -4,20 +4,18 @@
 // first entry.
 import QRCode from 'qrcode';
 import { sheetMarkup, SHEET_CSS } from '../../../apps/xmas/qr-sheet.mjs';
-import { STEPS, LETTERS, TWELVE_DAYS, mergeGame, applyChanges } from '../../../apps/xmas/game.mjs';
+import { STEPS, LETTERS, TWELVE_DAYS, REVEAL, mergeGame, applyChanges } from '../../../apps/xmas/game.mjs';
 
 const KEY = 'xmas-edit-key';
 const LOCAL_GAME = 'xmas-game-local';
 const api = document.documentElement.dataset.api;
 const $ = (id) => document.getElementById(id);
-const EFFECT_NAMES = { steam: 'Steamy window', frost: 'Frosted window', scratch: 'Scratch card', candle: 'Invisible ink' };
 const COLOR = { A: 'var(--A)', B: 'var(--B)', C: 'var(--C)', D: 'var(--D)' };
 const CROSSWORD_APP = '/apps/xmas-crossword/';
 
 let key = '';
 try { key = localStorage.getItem(KEY) || ''; } catch { /* private mode: ask every time */ }
 let teams = [];     // the four clue records, from the server
-let effects = [];
 let game = mergeGame(null);
 let local = false;  // true when the API is too old to store the game plan
 const cards = {};   // the clue editor card of each team, built once
@@ -53,7 +51,6 @@ async function unlock() {
     const data = await call('GET', '/api/admin');
     try { localStorage.setItem(KEY, key); } catch { /* ignore */ }
     teams = data.teams;
-    effects = data.effects;
     await takeGame(data.game);
     for (const t of teams) {
       cards[t.team] = card(t);
@@ -200,7 +197,7 @@ const CELL = {
   piece: (L, g) => `${ic('piece', COLOR[L])}<span><b>Front: ${val(g.pic1, 'picture 1?')}</b>${g.pic2 ? `Other half at the end: ${esc(g.pic2)}` : `Back: QR to page ${L}`}</span>`,
   app: (L) => {
     const t = team(L);
-    return `${ic('phone', COLOR[L])}<span><b>${val(t?.title, 'No clue yet')}</b>${esc(EFFECT_NAMES[t?.effect] || '')} · ${t?.published ? 'published' : '<span class="warn">not published</span>'}</span>`;
+    return `${ic('phone', COLOR[L])}<span><b>${val(t?.title, 'No clue yet')}</b>${esc(REVEAL[L].name)} · ${t?.published ? 'published' : '<span class="warn">not published</span>'}</span>`;
   },
   spot: (L, g) => `${ic('pin', COLOR[L])}<span><b>${val(g.crosswordSpot)}</b>Crossword ${L} hiding spot</span>`,
   crossword: (L, g) => `${ic('grid', COLOR[L])}<span><b class="mono">${val(g.password, 'Password?')}</b>Crossword ${L}</span>`,
@@ -214,7 +211,7 @@ function render() {
   if ($('editor').hidden && !$('step').open) return;
   const T = LETTERS;
   const arrows = `<div class="arr" aria-hidden="true"><span></span>${T.map((L) => `<i style="--k:${COLOR[L]}"></i>`).join('')}</div>`;
-  let h = `<div class="row heads"><span class="lab"></span>${T.map((L) => `<div class="t" style="background:${COLOR[L]}">Team ${L}</div>`).join('')}</div>`;
+  let h = `<div class="row heads"><span class="lab"></span>${T.map((L) => `<div class="t" style="background:${COLOR[L]}">Team ${L}<small>${esc(REVEAL[L].name)}</small></div>`).join('')}</div>`;
   for (const s of STEPS) {
     h += arrows;
     const lab = `<div class="lab">${esc(s.label)}<small>${esc(s.sub)}</small></div>`;
@@ -317,7 +314,7 @@ function buildStepBody(step) {
   const data = step.shared ? game.shared : game.teams[L];
 
   if (step.clue) {
-    host.insertAdjacentHTML('beforeend', `<p class="hint">This is the clue under the rub-off cover on Team ${L}’s page. It saves when you press Save, not as you type, so teams never see a half-written clue.</p>`);
+    host.insertAdjacentHTML('beforeend', `<p class="hint">This is the clue under the ${esc(REVEAL[L].name.toLowerCase())} on Team ${L}’s page, the page Team ${L}’s QR code opens. It saves when you press Save, not as you type, so teams never see a half-written clue.</p>`);
     host.append(cards[L]);
   }
 
@@ -425,19 +422,10 @@ function card(team) {
   const thumb = q('.thumb'), cardStatus = q('.status'), save = q('.save'), pill = q('.pill');
   q('.preview').href = `/xmas/${team.slug}/?preview=1`;
 
-  const fieldset = q('.effects');
-  for (const name of effects) {
-    const label = document.createElement('label');
-    const radio = document.createElement('input');
-    radio.type = 'radio';
-    radio.name = `fx-${team.team}`;
-    radio.value = name;
-    const text = document.createElement('span');
-    text.textContent = EFFECT_NAMES[name] || name;
-    label.append(radio, text);
-    fieldset.append(label);
-  }
-  const effect = () => fieldset.querySelector('input:checked')?.value;
+  // Each team's page has its own fixed effect; the editor never changes it.
+  const fixed = REVEAL[team.team];
+  const effect = () => fixed.fx;
+  q('.reveal').innerHTML = `<b>Reveal effect:</b> ${fixed.name} <small>(always, for Team ${team.team}’s QR code)</small>`;
 
   // `photo` is what will be shown; `photoChange` is what to send: undefined
   // keeps the stored photo, null removes it, a string replaces it.
@@ -465,10 +453,13 @@ function card(team) {
   title.value = team.title;
   body.value = team.body;
   published.checked = team.published;
-  (fieldset.querySelector(`input[value="${team.effect}"]`) || fieldset.querySelector('input')).checked = true;
   showPhoto();
   saved = snapshot();
-  showState();
+  // A clue saved earlier under another effect: Save puts the team's own back.
+  if (team.effect !== fixed.fx) {
+    saved = JSON.stringify([team.title, team.body, team.effect, team.published, 0]);
+    showState(`This page was saved with a different effect. Press Save to switch it back to the ${fixed.name.toLowerCase()}.`, 'warn');
+  } else showState();
 
   node.addEventListener('input', () => showState());
   q('.f-photo').addEventListener('change', async (e) => {

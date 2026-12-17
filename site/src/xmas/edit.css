@@ -208,3 +208,6 @@ dialog#step::backdrop { background: rgb(6 5 12 / 0.7); }
   .sheet-bar, .sheet-note, #editor, #gate, dialog { display: none !important; }
   #sheet { border: 0; padding: 0; overflow: visible; }
 }
+.heads .t small { display: block; font: 600 11px/1.2 system-ui, sans-serif; margin-top: 3px; }
+.reveal { font-size: 0.95rem; }
+@media (max-width: 760px) { .heads .t small { font-size: 9.5px; } }

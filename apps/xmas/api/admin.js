@@ -6,7 +6,7 @@
 import { TEAMS, SITE_ORIGIN, EFFECTS } from '../xmas.config.mjs';
 import {
   preflight, send, query, readJson, checkKey, authFailure, fail,
-  teamByLetter, loadTeam, saveTeam, loadGame, saveGame, isEffect, MAX_TITLE, MAX_BODY, MAX_PHOTO,
+  teamByLetter, loadTeam, saveTeam, loadGame, saveGame, MAX_TITLE, MAX_BODY, MAX_PHOTO,
 } from './_lib.js';
 import { applyChanges } from '../game.mjs';
 
@@ -53,7 +53,7 @@ export default async function handler(req, res) {
       const body = String(input.body ?? '').replace(/\r\n?/g, '\n').trimEnd();
       if (title.length > MAX_TITLE) return send(res, 400, { error: `Title is over ${MAX_TITLE} characters.` });
       if (body.length > MAX_BODY) return send(res, 400, { error: `Clue is over ${MAX_BODY} characters.` });
-      if (!isEffect(input.effect)) return send(res, 400, { error: 'Unknown effect.' });
+      // Each team's effect is fixed (see game.mjs); a sent effect is ignored.
 
       let photo; // undefined = leave the stored photo alone
       if (input.photo === null) photo = null;
@@ -63,7 +63,7 @@ export default async function handler(req, res) {
         photo = input.photo;
       }
 
-      const saved = await saveTeam(entry.team, { title, body, effect: input.effect, published: input.published === true }, photo);
+      const saved = await saveTeam(entry.team, { title, body, published: input.published === true }, photo);
       return send(res, 200, { ok: true, team: entry.team, ...saved });
     }
 
