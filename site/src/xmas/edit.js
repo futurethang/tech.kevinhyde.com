@@ -197,7 +197,7 @@ const note = (L, step) => (game.teams[L][`note_${step}`] ? '<span class="has-not
 
 // What each step shows in a team's lane.
 const CELL = {
-  piece: (L, g) => `${ic('piece', COLOR[L])}<span><b>Front: ${val(g.pic1, 'picture 1?')}</b>Back: QR to page ${L}</span>`,
+  piece: (L, g) => `${ic('piece', COLOR[L])}<span><b>Front: ${val(g.pic1, 'picture 1?')}</b>${g.pic2 ? `Other half at the end: ${esc(g.pic2)}` : `Back: QR to page ${L}`}</span>`,
   app: (L) => {
     const t = team(L);
     return `${ic('phone', COLOR[L])}<span><b>${val(t?.title, 'No clue yet')}</b>${esc(EFFECT_NAMES[t?.effect] || '')} · ${t?.published ? 'published' : '<span class="warn">not published</span>'}</span>`;
@@ -205,7 +205,7 @@ const CELL = {
   spot: (L, g) => `${ic('pin', COLOR[L])}<span><b>${val(g.crosswordSpot)}</b>Crossword ${L} hiding spot</span>`,
   crossword: (L, g) => `${ic('grid', COLOR[L])}<span><b class="mono">${val(g.password, 'Password?')}</b>Crossword ${L}</span>`,
   uv: (L, g) => `${ic('light', 'var(--uv)')}<span><b>${val(g.uvClue)}</b>UV marker on piece ${L}</span>`,
-  pic2: (L, g) => `${ic('pic', COLOR[L])}<span><b>${val(g.pic2Spot)}</b>Picture 2: ${g.pic2 ? esc(g.pic2) : 'not chosen'}</span>`,
+  pic2: (L, g) => `${ic('pic', COLOR[L])}<span><b>Picture 2: ${val(g.pic2, 'not chosen')}</b>${g.pic2Spot ? `Hidden: ${esc(g.pic2Spot)}` : 'Hiding spot not set'}${g.pic1 ? ` · pairs with ${esc(g.pic1)}` : ''}</span>`,
   rebus: (L, g) => `<span><b>${g.w1 || g.w2 ? `${esc(g.w1 || '?')} + ${esc(g.w2 || '?')}` : '<em class="empty">Tap to add</em>'}</b>${esc(g.phrase)}</span>`,
   digit: (L, g) => (g.day ? `${g.day}<small>${esc(dayLine(g.day))}</small>` : '?<small>Pick a day</small>'),
 };
@@ -333,6 +333,12 @@ function buildStepBody(step) {
   html += field(scope, { id: `note_${step.id}`, label: 'Notes', max: 2000, hint: 'Only you see these.' }, data[`note_${step.id}`]);
   host.insertAdjacentHTML('beforeend', html);
 
+  // Picture 1 (start of the lane) and picture 2 (end) are two halves of one rebus.
+  if (step.id === 'piece' || step.id === 'pic2') {
+    const other = step.id === 'piece' ? data.pic2 : data.pic1;
+    const where = step.id === 'piece' ? 'picture 2, at the end of the lane' : 'picture 1, on the piece at the start';
+    host.insertAdjacentHTML('beforeend', `<p class="hint pair">The other half, ${where}: <b>${other ? esc(other) : 'not chosen yet'}</b>${data.phrase ? ` · together: ${esc(data.phrase)}` : ''}</p>`);
+  }
   if (step.id === 'crossword') {
     host.insertAdjacentHTML('beforeend', `<p><a class="link" href="${CROSSWORD_APP}" target="_blank" rel="noopener">Make a crossword for this password ↗</a></p>`);
   }

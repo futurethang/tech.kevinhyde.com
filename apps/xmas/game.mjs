@@ -71,11 +71,13 @@ export const TEAM_FIELDS = fieldsOf(TEAM_STEPS);
 export const SHARED_FIELDS = fieldsOf(SHARED_STEPS);
 
 // The plan as first drawn: one Twelve Days rebus per team, giving 3-4-2-8.
+// Each lane reads straight across: picture 1 on the piece is one half of the
+// gift, picture 2 at the end of the lane is the other half.
 const START = {
-  A: { w1: 'FRENCH', w2: 'HEN', phrase: 'French hen', day: 3 },
-  B: { w1: 'CALLING', w2: 'BIRDS', phrase: 'Calling birds', day: 4 },
-  C: { w1: 'TURTLE', w2: 'DOVE', phrase: 'Turtle dove', day: 2 },
-  D: { w1: 'MAIDS', w2: 'MILKING', phrase: 'Maid milking', day: 8 },
+  A: { pic1: 'French flag', pic2: 'Hens', w1: 'FRENCH', w2: 'HENS', phrase: 'French hens', day: 3 },
+  B: { pic1: 'Birds', pic2: 'Someone calling', w1: 'BIRDS', w2: 'CALLING', phrase: 'Calling birds', day: 4 },
+  C: { pic1: 'Turtle', pic2: 'Doves', w1: 'TURTLE', w2: 'DOVES', phrase: 'Turtle doves', day: 2 },
+  D: { pic1: 'Man milking a cow', pic2: 'Maids', w1: 'MILKING', w2: 'MAIDS', phrase: 'Maids a-milking', day: 8 },
 };
 
 export function defaultGame() {
