@@ -28,9 +28,29 @@ Open *Add your own words* and add one per line, `WORD = clue` (or
 `WORD: clue`, or `WORD - clue`). They are placed first when they fit, and the
 status line says which were left out and why.
 
+## Rules: what a puzzle never contains
+
+Four of the Twelve Days of Christmas gifts are rebus answers in the escape
+room: **French hens, calling birds, turtle doves and maids a-milking**. No
+answer and no clue may point at them, including blanked-out clues such as
+"Three French ___". Other Twelve Days references (partridge, golden rings,
+geese, swans, ladies, lords, pipers, the number twelve) are allowed, but at
+most one per puzzle.
+
+- The rules live in `CROSSWORD_RULES` at the top of `words.js`. They apply to
+  the word bank and to *Add your own words*: a word of yours that breaks them
+  is left out, and the status line says so.
+- Bank entries that refer to the song carry a `"twelve-days"` tag. Among your
+  own words, the generator spots one from its answer or clue (best effort).
+- Crosswords saved in the browser before a rule change are dropped on load if
+  they break it. A clue you reworded by hand is yours and doesn't count, but
+  the page warns you as you type if it points at one of the four gifts.
+- `test.mjs` checks the bank and hundreds of generated puzzles against a
+  plain list of the gifts' words, separate from the patterns in `words.js`.
+
 ## How it works
 
-- `words.js`: about 285 wintry and Christmassy answers with clues. Some have
+- `words.js`: about 280 wintry and Christmassy answers with clues. Some have
   more than one clue and a puzzle picks one at random. Each letter of the
   alphabet appears in at least four answers, so any secret word can be built.
 - `generator.js`: tries 240 random layouts per puzzle and keeps the best one.
@@ -55,5 +75,5 @@ node apps/xmas-crossword/test.mjs
 ```
 
 It checks that every word reads correctly in the grid, there are no stray
-words where letters touch, the numbering is right, and the circles spell the
-secret.
+words where letters touch, the numbering is right, the circles spell the
+secret, and the rules above hold.

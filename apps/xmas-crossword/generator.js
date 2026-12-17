@@ -68,18 +68,53 @@
   }
 
   /*
+   * The rules (see CROSSWORD_RULES in words.js): an answer or clue that points
+   * at an off-limits answer is never used, and words in a group (Twelve Days
+   * references) may appear at most once per puzzle.
+   */
+  function isOffLimits(rules, word, clues) {
+    const off = rules && rules.offLimits;
+    if (!off) return false;
+    return (off.answer && off.answer.test(word)) || (off.clue && clues.some((c) => off.clue.test(c)));
+  }
+
+  function groupOf(rules, word, clues, tag) {
+    if (tag) return tag;
+    const t = rules && rules.twelveDays;
+    if (t && ((t.answer && t.answer.test(word)) || (t.clue && clues.some((c) => t.clue.test(c))))) return 'twelve-days';
+    return '';
+  }
+
+  /*
+   * Why a finished puzzle breaks the rules, or '' if it doesn't. A clue the
+   * person reworded by hand (`edited`) is theirs, so only its answer counts.
+   */
+  function breaksRules(puzzle, rules) {
+    rules = rules || root.CROSSWORD_RULES;
+    const groups = {};
+    for (const w of puzzle.words) {
+      const clues = w.edited ? [] : [w.clue];
+      if (isOffLimits(rules, w.answer, clues)) return `${w.answer} is off limits`;
+      const g = w.group || groupOf(rules, w.answer, clues, '');
+      if (g && (groups[g] = (groups[g] || 0) + 1) > 1) return `more than one ${g} word`;
+    }
+    return '';
+  }
+
+  /*
    * The words this puzzle may use. Custom words come first and win over a
    * built-in word with the same answer. Anything containing the secret word is
-   * dropped, as is anything too short, too long or unclued.
+   * dropped, as is anything off limits, too short, too long or unclued.
    */
-  function buildPool(bank, secret, customText) {
+  function buildPool(bank, secret, customText, rules) {
     const seen = new Set();
     const pool = [];
     const skipped = [];
-    const add = (word, clues, custom, line) => {
+    const add = (word, clues, custom, line, tag) => {
       if (seen.has(word)) return;
       let why = '';
-      if (word.length < MIN_LEN) why = 'shorter than 3 letters';
+      if (isOffLimits(rules, word, clues)) why = 'it points at an escape-room answer';
+      else if (word.length < MIN_LEN) why = 'shorter than 3 letters';
       else if (word.length > MAX_DIM) why = 'longer than 15 letters';
       else if (secret.length >= 2 && word.includes(secret)) why = 'it contains the secret word';
       else if (!clues.length) why = 'it has no clue';
@@ -88,11 +123,11 @@
         return;
       }
       seen.add(word);
-      pool.push({ word, clues, custom });
+      pool.push({ word, clues, custom, group: groupOf(rules, word, clues, tag) });
     };
     for (const c of parseCustom(customText)) add(c.word, c.clue ? [c.clue] : [], true, c.line);
-    for (const [word, clue] of bank) {
-      add(lettersOnly(word), Array.isArray(clue) ? clue : [clue], false, word);
+    for (const [word, clue, tag] of bank) {
+      add(lettersOnly(word), Array.isArray(clue) ? clue : [clue], false, word, tag);
     }
     return { pool, skipped };
   }
@@ -150,6 +185,7 @@
       words: [],                                 // { entry, r, c, dir }
       filled: 0,
       minR: 0, maxR: -1, minC: 0, maxC: -1,
+      groups: new Set(),                         // groups already in the grid
       secretLen: ordered ? secret.length : 0,
       masks,
       full: secret.length >= 31 ? -1 : (1 << secret.length) - 1,
@@ -207,6 +243,7 @@
     const idx = board.words.length;
     const word = entry.word;
     board.words.push({ entry, r: r0, c: c0, dir });
+    if (entry.group) board.groups.add(entry.group);
     for (let i = 0; i < word.length; i++) {
       const r = r0 + i * dr;
       const c = c0 + i * dc;
@@ -304,6 +341,7 @@
       let bestIdx = -1;
       const n = Math.min(WINDOW, queue.length);
       for (let k = 0; k < n; k++) {
+        if (queue[k].group && board.groups.has(queue[k].group)) continue; // one per puzzle
         const p = bestPlacement(board, queue[k], rand);
         if (!p) continue;
         // Words are offered in a useful order, so lean towards the front.
@@ -466,6 +504,7 @@
         r, c,
         num: numberAt.get(key(r, c)),
         custom: !!w.entry.custom,
+        group: w.entry.group || '',
       };
     });
     words.sort((a, b) => a.num - b.num);
@@ -481,7 +520,8 @@
   }
 
   /*
-   * opts: { secret, count, order: 'ordered' | 'scrambled', custom }
+   * opts: { secret, count, order: 'ordered' | 'scrambled', custom, rules }
+   * rules defaults to window.CROSSWORD_RULES from words.js.
    * Returns { puzzle, skipped } or { error, skipped }.
    */
   function generate(bank, opts, seed) {
@@ -489,7 +529,8 @@
     const order = opts.order === 'scrambled' ? 'scrambled' : 'ordered';
     const target = Math.max(2, Math.min(17, Math.round(opts.count) || 12));
     const rand = mulberry32(seed);
-    const { pool, skipped } = buildPool(bank, secret, opts.custom);
+    const rules = opts.rules || root.CROSSWORD_RULES || null;
+    const { pool, skipped } = buildPool(bank, secret, opts.custom, rules);
     if (!secret) return { error: 'Type a secret word to make a crossword.', skipped };
     if (secret.length > MAX_SECRET) return { error: `Keep the secret word to ${MAX_SECRET} letters or fewer.`, skipped };
     if (pool.length < target) return { error: 'Not enough words to choose from.', skipped };
@@ -513,5 +554,5 @@
     return { puzzle: finish(best.board, best.circles, { secret, order }, seed, rand), skipped };
   }
 
-  root.CrosswordGen = { generate, lettersOnly, parseCustom, MAX_DIM, MAX_SECRET };
+  root.CrosswordGen = { generate, breaksRules, lettersOnly, parseCustom, MAX_DIM, MAX_SECRET };
 })(typeof window !== 'undefined' ? window : globalThis);

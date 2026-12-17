@@ -4,7 +4,7 @@
  * settings, the last dozen crosswords, and any rewording of titles and clues.
  */
 {
-  const { generate, lettersOnly, MAX_SECRET } = window.CrosswordGen;
+  const { generate, breaksRules, lettersOnly, MAX_SECRET } = window.CrosswordGen;
   const BANK = window.CROSSWORD_WORDS;
   const STORE = 'xmas-crossword:v1';
   const HISTORY_MAX = 12;
@@ -45,8 +45,14 @@
     const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
     if (saved && saved.settings) {
       state.settings = { ...state.settings, ...saved.settings };
-      if (Array.isArray(saved.history)) state.history = saved.history.filter((p) => p && p.grid && p.words);
-      state.index = Math.min(Number(saved.index) || 0, state.history.length - 1);
+      if (Array.isArray(saved.history)) {
+        // Crosswords saved before a rule change may break it (say, a clue
+        // that gives away an escape-room answer): those are dropped.
+        const kept = saved.history.map((p) => (p && p.grid && p.words && !breaksRules(p) ? p : null));
+        const was = kept[Number(saved.index) || 0];
+        state.history = kept.filter(Boolean);
+        state.index = was ? state.history.indexOf(was) : state.history.length - 1;
+      }
     }
   } catch { /* storage unavailable or corrupt: start fresh */ }
 
@@ -239,7 +245,14 @@
     else if (node === el.intro) state.settings.intro = text;
     else if (node.dataset.word !== undefined) {
       const p = current();
-      if (p) p.words[Number(node.dataset.word)].clue = text;
+      const w = p && p.words[Number(node.dataset.word)];
+      if (w) {
+        w.clue = text;
+        w.edited = true;
+        if (breaksRules({ words: [{ answer: w.answer, clue: text }] })) {
+          setStatus('Careful: that clue points at one of the escape-room answers.', true);
+        }
+      }
     }
     save();
   }

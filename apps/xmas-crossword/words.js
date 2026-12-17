@@ -5,11 +5,35 @@
  * answer has several clues, each new puzzle picks one at random. Answers are
  * single words of 3 to 15 letters. Any answer that contains the secret word is
  * left out of that puzzle automatically, so it can never give the game away.
+ * A third item, "twelve-days", marks a Twelve Days of Christmas reference.
  *
  * Keep a few words for every letter of the alphabet, the awkward ones
  * especially (J, K, Q, V, X, Y, Z): the generator can only circle letters the
  * grid contains.
  */
+
+/*
+ * Rules every puzzle obeys, for the word bank and for "Add your own words"
+ * alike. `node apps/xmas-crossword/test.mjs` checks the bank against them.
+ */
+window.CROSSWORD_RULES = {
+  // Four of the Twelve Days gifts are the escape room's rebus answers: French
+  // hens, calling birds, turtle doves and maids a-milking. No answer and no
+  // clue may point at them. The clue test catches blanked-out clues such as
+  // "Three French ___" as well.
+  offLimits: {
+    answer: /^(HENS?|BIRDS?|DOVES?|TURTLES?|MAIDS?|FRENCH|CALLING|COLLY|MILKING)$|FRENCHHEN|CALLINGBIRD|COLLYBIRD|TURTLEDOVE|MILKMAID/,
+    clue: /\b(hens?|french|calling|colly|turtles?|doves?|maids?|milkmaids?|milking)\b|\bfour\b.*\bbirds?\b/i,
+  },
+  // Any other Twelve Days reference is allowed, but at most one per puzzle.
+  // Bank entries carry the "twelve-days" tag; these spot one among your own
+  // words (and the test checks they agree with the tags).
+  twelveDays: {
+    answer: /PARTRIDGE|PEARTREE|GOLDRING|GOLDENRING|TWELVEDAYS|TRUELOVE/,
+    clue: /days of christmas|true love|partridge|pear tree|five gold|golden rings?|a-laying|a-swimming|\bdancing\b|a-leaping|\bpiping\b|\bdrumming\b/i,
+  },
+};
+
 window.CROSSWORD_WORDS = [
   // Santa and the North Pole
   ["SANTA", ["Jolly gift-giver who checks his list twice", "Man in the red suit"]],
@@ -278,19 +302,16 @@ window.CROSSWORD_WORDS = [
   ["EVE", "Christmas ___"],
   ["ADVENT", "Season of countdown calendars"],
   ["CALENDAR", "Advent ___"],
-  ["TWELVE", "Days of Christmas, in the song"],
-  ["PARTRIDGE", "Bird in a pear tree"],
-  ["PEAR", "Tree for a partridge"],
-  ["DOVES", "Two turtle ___"],
-  ["HENS", "Three French ___"],
-  ["RINGS", "Five golden ___"],
-  ["GEESE", "Six ___ a-laying"],
-  ["SWANS", "Seven ___ a-swimming"],
-  ["MAIDS", "Eight ___ a-milking"],
-  ["LADIES", "Nine ___ dancing"],
-  ["LORDS", "Ten ___ a-leaping"],
-  ["PIPERS", "Eleven ___ piping"],
-  ["SIX", "Number of geese a-laying"],
+  ["TWELVE", "Days of Christmas, in the song", "twelve-days"],
+  ["PARTRIDGE", "Bird in a pear tree", "twelve-days"],
+  ["PEAR", "Tree for a partridge", "twelve-days"],
+  ["RINGS", "Five golden ___", "twelve-days"],
+  ["GEESE", "Six ___ a-laying", "twelve-days"],
+  ["SWANS", "Seven ___ a-swimming", "twelve-days"],
+  ["LADIES", "Nine ___ dancing", "twelve-days"],
+  ["LORDS", "Ten ___ a-leaping", "twelve-days"],
+  ["PIPERS", "Eleven ___ piping", "twelve-days"],
+  ["SIX", "Number of geese a-laying", "twelve-days"],
   ["MIDNIGHT", "When the new year arrives"],
   ["FAMILY", "Who you gather with at the table"],
   ["KIN", "Relatives"],
