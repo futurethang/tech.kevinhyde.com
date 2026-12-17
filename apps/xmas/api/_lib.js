@@ -1,6 +1,7 @@
 // Shared by the API routes. Files starting with "_" are not routes on Vercel.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { TEAMS, SITE_ORIGIN, EFFECTS, DEFAULT_EFFECT } from '../xmas.config.mjs';
+import { mergeGame } from '../game.mjs';
 
 export const MAX_TITLE = 120;
 export const MAX_BODY = 4000;
@@ -62,6 +63,8 @@ export async function loadTeam(team) {
   if (raw) {
     try { record = { ...record, ...(typeof raw === 'string' ? JSON.parse(raw) : raw) }; } catch { /* keep empty */ }
   }
+  // The effect belongs to the team's page, whatever was stored before.
+  record.effect = DEFAULT_EFFECT[team];
   return { ...record, photo: photo || null };
 }
 
@@ -70,7 +73,7 @@ export async function saveTeam(team, record, photo) {
   const stored = {
     title: record.title,
     body: record.body,
-    effect: record.effect,
+    effect: DEFAULT_EFFECT[team],
     published: record.published,
     updatedAt: new Date().toISOString(),
   };
@@ -78,6 +81,24 @@ export async function saveTeam(team, record, photo) {
   if (photo === null) await redis(['DEL', photoKey(team)]);
   else if (typeof photo === 'string') await redis(['SET', photoKey(team), photo]);
   return stored;
+}
+
+const GAME_KEY = 'xmas:game';
+
+/** The game plan behind the editor's diagram (never sent to team pages). */
+export async function loadGame() {
+  const raw = await redis(['GET', GAME_KEY]);
+  let stored = null;
+  if (raw) {
+    try { stored = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { /* start over */ }
+  }
+  return mergeGame(stored);
+}
+
+export async function saveGame(game) {
+  game.updatedAt = new Date().toISOString();
+  await redis(['SET', GAME_KEY, JSON.stringify(game)]);
+  return game;
 }
 
 // ------------------------------------------------------------------- auth --
