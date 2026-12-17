@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Password crossword</title>
-  <meta name="claude:search" content="A crossword maker with a light Christmas and winter theme. Type a secret word and it builds a small printable crossword whose circled squares spell that word, read in order or scrambled. Every click makes a different puzzle, clues can be reworded in place, and an answer key prints on a second page. Like a newspaper criss-cross puzzle with a hidden password, for escape rooms and party games.">
+  <meta name="claude:search" content="A crossword maker with a light Christmas and winter theme. Type a secret word and it builds a small printable crossword whose circled squares spell that word, read in order or scrambled. Every click makes a different puzzle, clues can be reworded in place, and the grid and all its clues print together on one US Letter page, with an optional answer key on a second. Like a newspaper criss-cross puzzle with a hidden password, for escape rooms and party games.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600&display=swap">
@@ -102,6 +102,9 @@
       <p class="hint">Click the title, the instructions or any clue to reword it before printing.</p>
     </section>
   </div>
+
+  <!-- What prints: the puzzle laid out for US Letter, built and sized by app.js. -->
+  <div class="print-copy" id="print-copy" aria-hidden="true"></div>
 
   <script src="words.js"></script>
   <script src="generator.js"></script>
